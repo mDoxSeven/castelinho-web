@@ -15,7 +15,8 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "admin:setup": "node --env-file-if-exists=.env.local scripts/setup-admin.mjs",
     "test": "node --test scripts/test-store.mjs",
-    "setup": "node --env-file-if-exists=.env.local scripts/setup.mjs"
+    "setup": "node --env-file-if-exists=.env.local scripts/setup.mjs",
+    "present": "node scripts/present.mjs"
   },
   "dependencies": {
     "react": "19.2.6",

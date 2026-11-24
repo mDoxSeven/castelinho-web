@@ -56,6 +56,12 @@ Configure `APP_URL` com o endereço definitivo. Para receber conexões pela rede
 
 O acesso público só deve ser liberado depois de configurar o administrador, os dados da pizzaria, bairros, taxas, horários e pagamentos. Configure os serviços externos no ambiente do servidor, nunca no código. A telemetria do framework fica desativada pelos comandos do projeto.
 
+## Apresentação por link temporário
+
+Com o build pronto e o Cloudflare Tunnel instalado, dê dois cliques em `APRESENTAR.cmd`, ou execute `npm run present`. O iniciador abre uma base separada, sobe o site e mostra os links públicos do cardápio e do painel. Mantenha a janela aberta e o computador conectado. Use Ctrl+C para encerrar. Nenhum administrador, cliente ou pedido é criado automaticamente.
+
+Se um dos processos encerrar, o iniciador tenta restabelecer a apresentação. Um novo túnel pode gerar outro endereço; confira o link exibido na janela ou os atalhos `outputs/ABRIR-SITE.url` e `outputs/ABRIR-ADMIN.url`. Esse modo não substitui uma hospedagem permanente. Ao executar pelo próprio Windows, a apresentação não depende da continuidade de uma sessão de ferramentas.
+
 ## Verificação
 
 ```powershell
