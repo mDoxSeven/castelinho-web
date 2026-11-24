@@ -58,5 +58,5 @@ export async function customerAccount(request:Request){
   const customer=await currentCustomer(request);
   if(!customer)return {authenticated:false,authMethod:'password',customer:null,addresses:[],recoveryAvailable:recoveryAvailable(),googleAvailable:googleAvailable()};
   const {listAddresses}=await import('./customer-repository');
-  return {authenticated:true,authMethod:'password',customer:customerView(customer),addresses:await listAddresses(customer.id),recoveryAvailable:recoveryAvailable(),googleAvailable:googleAvailable(),passwordAvailable:Boolean(await database().prepare("SELECT id FROM customer_auth_account WHERE user_id=? AND provider_id='credential'").bind(customer.auth_subject).first()),isAdmin:Boolean(await database().prepare("SELECT customer_id FROM customer_roles WHERE customer_id=? AND role='admin'").bind(customer.id).first())};
+  return {authenticated:true,authMethod:'password',customer:customerView(customer),addresses:await listAddresses(customer.id),recoveryAvailable:recoveryAvailable(),googleAvailable:googleAvailable(),passwordAvailable:Boolean(await database().prepare("SELECT id FROM customer_auth_account WHERE user_id=? AND provider_id='credential'").bind(customer.auth_subject).first()),isAdmin:false};
 }

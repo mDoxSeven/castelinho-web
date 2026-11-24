@@ -17,6 +17,6 @@ O código já inclui o provedor Google, mas a pizzaria precisa criar um aplicati
 
 Use o mesmo hostname ao configurar e testar: `localhost` e `127.0.0.1` são origens diferentes para OAuth. Se alterar a porta, ajuste também o console e `APP_URL`.
 
-O painel administrativo mostra o endereço de retorno em Integrações. O cadastro não vincula automaticamente uma conta de senha existente somente pela coincidência de e-mail. O administrador continua dependendo de uma permissão local concedida com `npm run admin:setup`.
+O painel administrativo mostra o endereço de retorno em Integrações. O cadastro não vincula automaticamente uma conta de senha existente somente pela coincidência de e-mail. O Google é usado somente pelos clientes. Os funcionários entram pela Área da equipe com contas próprias; o primeiro administrador é preparado localmente com `npm run admin:setup`.
 
 Referências oficiais: [Configurar cliente Google](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid), [OAuth para aplicações Web](https://developers.google.com/identity/protocols/oauth2/web-server), [Provedor Better Auth](https://better-auth.com/docs/authentication/google).

@@ -1,3 +1,5 @@
+import {currentStaff,requireStaff} from '@/lib/staff-auth';
+import {createStaff,listStaff,updateStaff,resetStaffPassword} from '@/lib/staff-repository';
 import { z } from 'zod';
 import { cartItemSchema,catalogSchema,settingsSchema,priceCart,isOpen,nextStatus } from '@/lib/domain';
 import { database,getSettings,getCatalog,setConfig,adminUser,pixAvailable,digest,safeEqual,HttpError,limit,mercadoPago,reconcile,publicOrder,runtime,siteOrigin,type Order } from '@/lib/server';
@@ -119,9 +121,10 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
       if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'Envie dados em JSON.');
     }
     if(path==='store'&&method==='GET'){
-      const [settings,catalog,admin,customer]=await Promise.all([getSettings(),getCatalog(),adminUser(request),currentCustomer(request)]);
-      return json({settings,catalog,open:isOpen(settings),pixAvailable:pixAvailable(settings),admin:Boolean(admin),customer:customer?{name:customer.name}:null});
+      const [settings,catalog,staff,customer]=await Promise.all([getSettings(),getCatalog(),currentStaff(request),currentCustomer(request)]);
+      return json({settings,catalog,open:isOpen(settings),pixAvailable:pixAvailable(settings),admin:staff?.role==='admin',staff,customer:customer?{name:customer.name}:null});
     }
+    if(path==='staff/me'&&method==='GET')return json({staff:await currentStaff(request)});
     if(path==='account'&&method==='GET')return json(await customerAccount(request));
     if(path.startsWith('account/')){
       const customer=await requireCustomer(request);
@@ -154,7 +157,14 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
       return json(await publicOrder((await getOrder(order.public_id))!));
     }
     if(path.startsWith('admin/')){
-      const admin=await adminUser(request);if(!admin)throw new HttpError(403,'Entre com a conta administradora para continuar.');
+      const staff=await requireStaff(request);
+      const operational=path==='admin/orders'&&method==='GET'||/^admin\/orders\/[a-f0-9-]{36}$/.test(path)&&method==='PATCH';
+      if(staff.role!=='admin'&&!operational)throw new HttpError(403,'Sua função não tem permissão para essa operação.');
+      if(path==='admin/team'&&method==='GET')return json({members:await listStaff()});
+      if(path==='admin/team'&&method==='POST')return json({member:await createStaff(request,await body(request),staff)},201);
+      if(/^admin\/team\/[A-Za-z0-9-]{1,100}$/.test(path)&&method==='PUT')return json(updateStaff(staff,path.split('/')[2],await body(request)));
+      if(/^admin\/team\/[A-Za-z0-9-]{1,100}\/password$/.test(path)&&method==='POST'){const input=z.object({password:z.string()}).strict().parse(await body(request));return json(await resetStaffPassword(staff,path.split('/')[2],input.password));}
+
       if(path==='admin/settings'&&method==='PUT'){
         const settings=settingsSchema.parse(await body(request));
         if(settings.acceptingOrders&&!settings.cashEnabled&&!pixAvailable(settings))throw new HttpError(400,'Conecte o Mercado Pago ou ative dinheiro antes de abrir a loja.');
@@ -164,12 +174,15 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
         const catalog=catalogSchema.parse(await body(request));await setConfig('catalog',catalog);return json({saved:true});
       }
       if(path==='admin/integrations'&&method==='GET'){
-        const e=runtime();return json({pixToken:Boolean(e.MP_ACCESS_TOKEN),pixWebhook:Boolean(e.MP_WEBHOOK_SECRET),pixUrl:Boolean(e.PUBLIC_SITE_URL),pdvConnected:false,account:admin.email,customerAuthReady:Boolean(e.BETTER_AUTH_SECRET),googleLoginReady:googleAvailable(),customerRecoveryReady:recoveryAvailable(),googleCallback:siteOrigin(request)+'/api/customer-auth/callback/google'});
+        const e=runtime();return json({pixToken:Boolean(e.MP_ACCESS_TOKEN),pixWebhook:Boolean(e.MP_WEBHOOK_SECRET),pixUrl:Boolean(e.PUBLIC_SITE_URL),pdvConnected:false,account:staff.email,customerAuthReady:Boolean(e.BETTER_AUTH_SECRET),googleLoginReady:googleAvailable(),customerRecoveryReady:recoveryAvailable(),googleCallback:siteOrigin(request)+'/api/customer-auth/callback/google'});
       }
       if(path==='admin/reports'&&method==='GET')return await report(url);
       if(path==='admin/orders'&&method==='GET'){
         const range=dateRange(url);const page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page')??0)||0));
-        const result=await database().prepare('SELECT * FROM orders WHERE created_at>=? AND created_at<? ORDER BY id DESC LIMIT 100 OFFSET ?').bind(...range,page*100).all<Order>();
+        const kitchen=staff.role==='cozinha';
+        const filter=kitchen?" AND status IN ('confirmed','preparing','ready')":'';
+        const result=await database().prepare('SELECT * FROM orders WHERE created_at>=? AND created_at<?'+filter+' ORDER BY id DESC LIMIT 100 OFFSET ?').bind(...range,page*100).all<Order>();
+        if(kitchen)return json({orders:result.results.map(o=>({id:o.id,public_id:o.public_id,name:o.name.split(' ')[0],created_at:o.created_at,mode:o.mode,note:o.note,status:o.status,items:JSON.parse(o.items).map((item:any)=>({name:item.name,details:item.details,quantity:item.quantity}))})),hasMore:result.results.length===100});
         return json({orders:result.results.map(o=>({...o,token_hash:undefined,request_hash:undefined,request_key:undefined,payment_data:undefined,items:JSON.parse(o.items)})),hasMore:result.results.length===100});
       }
       if(path==='admin/customers'&&method==='GET'){
@@ -189,7 +202,8 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
         return json({customer:customerView(customer),addresses:await listAddresses(id)});
       }
       if(/^admin\/orders\/[a-f0-9-]{36}$/.test(path)&&method==='PATCH'){
-        const input=z.object({action:z.enum(['status','paid']),status:z.string().optional()}).parse(await body(request));
+        const input=z.object({action:z.enum(['status','paid']),status:z.string().optional()}).strict().parse(await body(request));
+        if(staff.role==='cozinha'&&(input.action!=='status'||!['preparing','ready'].includes(input.status??'')))throw new HttpError(403,'A cozinha pode somente iniciar ou finalizar o preparo.');
         const order=await getOrder(path.split('/')[2]);if(!order)throw new HttpError(404,'Pedido não encontrado.');
         const now=new Date().toISOString();
         if(input.action==='paid'){

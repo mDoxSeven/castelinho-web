@@ -20,10 +20,8 @@ export const getSettings=()=>config<Settings>('settings',defaultSettings);
 export const getCatalog=()=>config<Catalog>('catalog',defaultCatalog);
 export async function setConfig(key:string,value:unknown){await database().prepare('INSERT INTO configuration(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(value)).run();}
 export async function adminUser(request:Request){
-  const {currentCustomer}=await import('./customer-auth');
-  const customer=await currentCustomer(request);if(!customer)return null;
-  const role=await database().prepare("SELECT role FROM customer_roles WHERE customer_id=? AND role='admin'").bind(customer.id).first();
-  return role?customer:null;
+  const {currentStaff}=await import('./staff-auth');
+  const staff=await currentStaff(request);return staff?.role==='admin'?staff:null;
 }
 export function pixAvailable(settings:Settings){const e=runtime();return settings.pixEnabled&&Boolean(e.MP_ACCESS_TOKEN&&e.MP_WEBHOOK_SECRET&&e.PUBLIC_SITE_URL);}
 export async function digest(value:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(b=>b.toString(16).padStart(2,'0')).join('');}

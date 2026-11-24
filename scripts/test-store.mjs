@@ -13,13 +13,13 @@ process.env.DATABASE_PATH=join(temporary,'test.sqlite');process.env.APP_URL='htt
 process.env.BETTER_AUTH_SECRET=randomBytes(32).toString('hex');
 delete process.env.GOOGLE_CLIENT_ID;delete process.env.GOOGLE_CLIENT_SECRET;delete process.env.RESEND_API_KEY;delete process.env.CUSTOMER_EMAIL_FROM;
 runMigrations();mkdirSync('outputs/tests',{recursive:true});
-await build({stdin:{contents:"export * as routes from './app/api/[...path]/route';export * as authentication from './app/api/customer-auth/[...all]/route';export * as domain from './lib/domain';export {rawDatabase} from './lib/database';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile:'outputs/tests/server.mjs'});
-const {routes,authentication,domain,rawDatabase}=await import(pathToFileURL(resolve('outputs/tests/server.mjs')).href);
-const origin='http://localhost:3000';const alice={cookies:new Map()},bob={cookies:new Map()},anonymous={cookies:new Map()};
+await build({stdin:{contents:"export * as routes from './app/api/[...path]/route';export * as authentication from './app/api/customer-auth/[...all]/route';export * as domain from './lib/domain';export * as staffAuthentication from './app/api/staff-auth/[...all]/route';export {createStaff} from './lib/staff-repository';export {rawDatabase} from './lib/database';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile:'outputs/tests/server.mjs'});
+const {routes,authentication,staffAuthentication,createStaff,domain,rawDatabase}=await import(pathToFileURL(resolve('outputs/tests/server.mjs')).href);
+const origin='http://localhost:3000';const alice={cookies:new Map()},bob={cookies:new Map()},anonymous={cookies:new Map()},manager={cookies:new Map()},attendant={cookies:new Map()},cook={cookies:new Map()};
 const password='Teste-12-caracteres-seguro';
 async function call(path,method='GET',value,jar=anonymous,extra={}){
-  const endpoint=new URL(origin+'/api/'+path);const isAuth=path.startsWith('customer-auth/');const mod=isAuth?authentication:routes;
-  const context=isAuth?{params:Promise.resolve({all:endpoint.pathname.slice('/api/customer-auth/'.length).split('/')})}:{params:Promise.resolve({path:endpoint.pathname.slice('/api/'.length).split('/')})};
+  const endpoint=new URL(origin+'/api/'+path);const isStaff=path.startsWith('staff-auth/');const isAuth=isStaff||path.startsWith('customer-auth/');const mod=isStaff?staffAuthentication:isAuth?authentication:routes;
+  const context=isAuth?{params:Promise.resolve({all:endpoint.pathname.slice(isStaff?'/api/staff-auth/'.length:'/api/customer-auth/'.length).split('/')})}:{params:Promise.resolve({path:endpoint.pathname.slice('/api/'.length).split('/')})};
   const request=new Request(endpoint,{method,headers:{Origin:origin,'Content-Type':'application/json',Cookie:[...jar.cookies].map(([k,v])=>k+'='+v).join('; '),...extra},...(value!==undefined?{body:JSON.stringify(value)}:{})});
   const response=await mod[method](request,context);
   for(const header of response.headers.getSetCookie()){const [pair]=header.split(';');const pos=pair.indexOf('=');const name=pair.slice(0,pos),value=pair.slice(pos+1);if(value)jar.cookies.set(name,value);else jar.cookies.delete(name);}
@@ -57,11 +57,16 @@ test('login local funciona quando o framework troca 127.0.0.1 por localhost',asy
   const response=await authentication.POST(new Request(origin+'/api/customer-auth/sign-in/email',{method:'POST',headers:{Origin:'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify({email:'beto@example.test',password})}),{params:Promise.resolve({all:['sign-in','email']})});
   assert.equal(response.status,200);
 });
-test('papel de administrador é atribuído somente pelo operador local',async()=>{
+test('clientes não viram equipe e funcionários usam identidade separada em banco temporário',async()=>{
   rawDatabase().prepare("INSERT INTO customer_roles(customer_id,role,created_at) VALUES(?,'admin',?)").run(aliceId,new Date().toISOString());
+  assert.equal((await call('admin/orders','GET',undefined,alice)).status,403);
+  assert.equal((await account(alice)).isAdmin,false);
+  await createStaff(new Request(origin+'/api/staff-auth/sign-in/email',{headers:{Origin:origin}}),{name:'Gestor QA',email:'gestor@example.test',password,role:'admin'});
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'gestor@example.test',password},manager)).status,200);
+  assert.equal((await account(manager)).authenticated,false);
   const settings={...domain.defaultSettings,address:'Rua da pizzaria QA, 1',acceptingOrders:true,zones:[{id:'centro',name:'Centro',fee:500,active:true}]};
-  assert.equal((await call('admin/settings','PUT',settings,alice)).status,200);
-  const list=await (await call('admin/customers','GET',undefined,alice)).json();assert.equal(list.customers.length,2);assert.ok(list.customers.every(c=>c.orders===0));
+  assert.equal((await call('admin/settings','PUT',settings,manager)).status,200);
+  const list=await (await call('admin/customers','GET',undefined,manager)).json();assert.equal(list.customers.length,2);assert.ok(list.customers.every(c=>c.orders===0));
 });
 test('endereços são privados, têm principal único e não aceitam dados de cartão',async()=>{
   const created=await call('account/addresses','POST',address,alice);assert.equal(created.status,201);addressId=(await created.json()).address.id;
@@ -88,9 +93,9 @@ test('pedido exige conta e usa cadastro do dono, com idempotência e privacidade
 test('endereço editado não muda pedido anterior e vendas exigem recebimento',async()=>{
   await call('account/addresses/'+addressId,'PUT',{...address,street:'Outra rua',number:'999'},alice);
   const stored=rawDatabase().prepare('SELECT address FROM orders WHERE public_id=?').get(orderId);assert.ok(stored.address.includes('Rua de teste, 10'));assert.ok(!stored.address.includes('999'));
-  let report=await (await call('admin/reports','GET',undefined,alice)).json();assert.equal(report.summary.revenue,0);
-  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'paid'},alice)).status,200);
-  report=await (await call('admin/reports','GET',undefined,alice)).json();assert.equal(report.summary.revenue,5500);assert.equal(report.neighborhoods[0].name,'Centro');
+  let report=await (await call('admin/reports','GET',undefined,manager)).json();assert.equal(report.summary.revenue,0);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'paid'},manager)).status,200);
+  report=await (await call('admin/reports','GET',undefined,manager)).json();assert.equal(report.summary.revenue,5500);assert.equal(report.neighborhoods[0].name,'Centro');
 });
 test('limite de endereços e exclusão do principal mantêm consistência',async()=>{
   for(let i=2;i<8;i++)assert.equal((await call('account/addresses','POST',{...address,label:'Endereço '+i,isDefault:false},alice)).status,201);
@@ -120,5 +125,64 @@ test('sair encerra a sessão e bloqueia dados e pedidos',async()=>{
   assert.equal((await account(alice)).authenticated,false);
   assert.equal((await call('account/orders','GET',undefined,alice)).status,401);
   assert.equal((await call('orders/'+orderId,'GET',undefined,alice,{'x-order-token':orderToken})).status,404);
+});
+let attendantId,cookId;
+test('cadastro da equipe exige administrador e não gera cadastro de cliente',async()=>{
+  assert.equal((await call('staff-auth/sign-up/email','POST',{name:'Invasor',email:'invasor@example.test',password},anonymous)).status,404);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'beto@example.test',password},anonymous)).status,401);
+  assert.equal((await call('admin/team','POST',{name:'Invasor',email:'invasor@example.test',password,role:'admin'},bob)).status,403);
+  for(const [name,email,role,jar] of [['Atendimento QA','atendimento@example.test','atendimento',attendant],['Cozinha QA','cozinha@example.test','cozinha',cook]]){
+    const created=await call('admin/team','POST',{name,email,password,role},manager);assert.equal(created.status,201,JSON.stringify(await created.clone().json()));
+    const member=(await created.json()).member;if(role==='atendimento')attendantId=member.id;else cookId=member.id;
+    const login=await call('staff-auth/sign-in/email','POST',{email,password},jar);assert.equal(login.status,200);assert.ok(login.headers.getSetCookie().some(value=>value.includes('castelinho_staff')&&/HttpOnly/i.test(value)));
+    assert.equal((await (await call('staff/me','GET',undefined,jar)).json()).staff.role,role);
+    assert.equal((await account(jar)).authenticated,false);
+  }
+  assert.equal(rawDatabase().prepare('SELECT COUNT(*) n FROM customers').get().n,2);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password,role:'admin'},anonymous)).status,400);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password},anonymous,{Origin:'https://estranho.test'})).status,403);
+});
+test('funções limitam as APIs; a cozinha não recebe dados financeiros nem endereço',async()=>{
+  for(const jar of [attendant,cook])for(const path of ['admin/reports','admin/customers','admin/team','admin/integrations'])assert.equal((await call(path,'GET',undefined,jar)).status,403);
+  assert.equal((await call('admin/settings','PUT',domain.defaultSettings,attendant)).status,403);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'confirmed'},attendant)).status,200);
+  const kitchen=(await (await call('admin/orders','GET',undefined,cook)).json()).orders;
+  assert.equal(kitchen.length,1);assert.equal(kitchen[0].public_id,orderId);
+  for(const field of ['email','phone','address','total','subtotal','payment_status','payment_method'])assert.equal(field in kitchen[0],false);
+  assert.equal('total' in kitchen[0].items[0],false);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'paid'},cook)).status,403);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'cancelled'},cook)).status,403);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'preparing'},cook)).status,200);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'ready'},cook)).status,200);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'completed'},cook)).status,403);
+});
+test('mudanças de função, desativação e redefinição de senha encerram sessões',async()=>{
+  const edit={name:'Cozinha QA',role:'atendimento',active:true};
+  assert.equal((await call('admin/team/'+cookId,'PUT',edit,manager)).status,200);
+  assert.equal((await call('admin/orders','GET',undefined,cook)).status,403);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password},cook)).status,200);
+  assert.equal((await call('admin/team/'+cookId,'PUT',{...edit,active:false},manager)).status,200);
+  assert.equal((await call('admin/orders','GET',undefined,cook)).status,403);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password},cook)).status,403);
+  assert.equal((await call('admin/team/'+cookId+'/password','POST',{password:'Nova-senha-equipe-segura-123'},manager)).status,200);
+  assert.equal((await call('admin/team/'+cookId,'PUT',edit,manager)).status,200);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password},cook)).status,401);
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha@example.test',password:'Nova-senha-equipe-segura-123'},cook)).status,200);
+  const me=(await (await call('staff/me','GET',undefined,manager)).json()).staff;
+  assert.equal((await call('admin/team/'+me.id,'PUT',{name:me.name,role:'atendimento',active:true},manager)).status,409);
+  assert.equal((await call('admin/team/'+me.id,'PUT',{name:me.name,role:'admin',active:false},manager)).status,409);
+});
+test('a mesma pessoa pode ter credenciais distintas de cliente e funcionário',async()=>{
+  assert.equal((await call('admin/team','POST',{name:'Beto da equipe',email:'beto@example.test',password:'Senha-so-da-equipe-123',role:'atendimento'},manager)).status,201);
+  const staffBeto={cookies:new Map()},customerBeto={cookies:new Map()};
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'beto@example.test',password:'Senha-so-da-equipe-123'},staffBeto)).status,200);
+  assert.equal((await call('customer-auth/sign-in/email','POST',{email:'beto@example.test',password:'Senha-so-da-equipe-123'},customerBeto)).status,401);
+  assert.equal((await call('customer-auth/sign-in/email','POST',{email:'beto@example.test',password:'Outra-senha-segura-123'},customerBeto)).status,200);
+  const mixed={cookies:new Map([...customerBeto.cookies,...staffBeto.cookies])};
+  assert.equal((await call('staff-auth/sign-out','POST',{},mixed)).status,200);
+  assert.equal((await account(mixed)).authenticated,true);
+  assert.equal((await call('admin/orders','GET',undefined,mixed)).status,403);
+  const members=await (await call('admin/team','GET',undefined,manager)).json();
+  assert.ok(members.members.every(member=>!('password' in member)&&!('token' in member)));
 });
 test.after(()=>{rawDatabase().close();for(const name of readdirSync(temporary)){try{unlinkSync(join(temporary,name));}catch{}}try{rmdirSync(temporary);}catch{}});

@@ -1,0 +1,11 @@
+'use client';
+import {useEffect,useState,type FormEvent} from 'react';
+import {LuLockKeyhole,LuCheck} from 'react-icons/lu';
+import {api} from '@/lib/client';
+import {staffAuthRequest} from '@/lib/staff-client';
+export default function StaffSecurity(){
+  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
+  useEffect(()=>{api('staff/me').then(data=>data.staff?setReady(true):window.location.replace('/equipe/entrar')).catch(()=>setError('Não foi possível carregar sua sessão.'));},[]);
+  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget,data=new FormData(form);setBusy(true);setError('');setSaved(false);try{if(data.get('password')!==data.get('confirm'))throw Error('As senhas precisam ser iguais.');await staffAuthRequest('change-password',{currentPassword:String(data.get('current')),newPassword:String(data.get('password')),revokeOtherSessions:true});form.reset();setSaved(true);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+  return <div className="customer-page"><header className="customer-header"><a className="brand" href="/admin"><img src="/logo.png" alt="Castelinho"/></a><a className="btn secondary" href="/admin">Voltar à equipe</a></header><main className="staff-security"><section className="panel"><LuLockKeyhole size={28}/><h1>Senha da equipe</h1><p>Esta alteração vale somente para seu acesso de funcionário.</p>{error&&<p className="form-error" role="alert">{error}</p>}{saved&&<div className="notice success" role="status"><LuCheck/>Senha alterada. As outras sessões foram encerradas.</div>}{ready&&<form className="customer-form" onSubmit={submit}><label>Senha atual<input name="current" type="password" autoComplete="current-password" required maxLength={128}/></label><label>Nova senha<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><label>Repita a nova senha<input name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label><small>Pelo menos 12 caracteres.</small><button className="btn primary" disabled={busy}>{busy?'Salvando…':'Alterar senha'}</button></form>}</section></main></div>;
+}

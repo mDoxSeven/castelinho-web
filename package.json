@@ -14,7 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "admin:setup": "node --env-file-if-exists=.env.local scripts/setup-admin.mjs",
-    "test": "node --test scripts/test-store.mjs",
+    "test": "node --test scripts/test-store.mjs scripts/test-staff-cli.mjs",
     "setup": "node --env-file-if-exists=.env.local scripts/setup.mjs",
     "present": "node scripts/present.mjs"
   },

@@ -1,7 +1,8 @@
 'use client';
 import { useCallback,useEffect,useState } from 'react';
 import type { Catalog,Settings } from './domain';
-export type Store={settings:Settings;catalog:Catalog;open:boolean;pixAvailable:boolean;admin:boolean;customer?:{name:string}|null};
+import type {StaffMember} from './staff-domain';
+export type Store={settings:Settings;catalog:Catalog;open:boolean;pixAvailable:boolean;admin:boolean;staff?:StaffMember|null;customer?:{name:string}|null};
 export async function api<T=any>(path:string,options:RequestInit={}):Promise<T>{
   const response=await fetch('/api/'+path,{...options,headers:{'Content-Type':'application/json',...options.headers},cache:'no-store'});
   const result:any=await response.json();if(!response.ok)throw new Error(result.error??'Não foi possível concluir.');return result as T;

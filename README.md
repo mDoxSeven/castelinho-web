@@ -13,7 +13,7 @@ npm run admin:setup
 npm run dev
 ```
 
-Abra **http://localhost:3000**. O comando de administrador pede nome, e-mail, telefone e senha no terminal; a senha não é exibida. Se o e-mail já existir, a senha será validada antes de conceder a permissão. Não há usuário ou senha de administrador padrão.
+Abra **http://localhost:3000**. O comando do primeiro administrador pede nome, e-mail e senha no terminal; a senha não é exibida. Ele cria uma identidade exclusiva da equipe quando ainda não existe administrador ativo. Os demais acessos são criados em Funcionários, pelo painel. Não há usuário ou senha de administrador padrão.
 
 `npm run setup` prepara o arquivo privado `.env.local`, gera a chave de sessão somente quando ela está ausente e aplica as migrações. O banco começa sem clientes, pedidos ou vendas de demonstração. O cardápio original da pizzaria está incluído.
 
@@ -26,7 +26,18 @@ Abra **http://localhost:3000**. O comando de administrador pede nome, e-mail, te
 - Conclusão do pedido usando os dados da conta e um endereço salvo atendido pela pizzaria. A sacola é preservada durante o login.
 - Histórico e acompanhamento do pedido, incluindo confirmação Pix quando a integração de pagamento estiver configurada.
 - Painel `/admin` com pedidos, cozinha, clientes, cadastros, vendas, bairros, exportação e configurações.
-- Permissão administrativa concedida exclusivamente pelo comando local, sem depender apenas do e-mail cadastrado.
+- Área da equipe em `/equipe/entrar`, com contas, sessões e senhas separadas dos clientes. Administrador com gestão completa, Atendimento com pedidos e Cozinha com fila de preparo.
+- Cadastro, função, desativação e redefinição de senha dos funcionários pelo administrador. A cozinha não recebe dados de entrega ou valores financeiros.
+
+## Clientes e equipe
+
+Clientes entram em `/conta` para fazer pedidos. Funcionários entram em **/equipe/entrar**; o painel fica em `/admin` e mostra somente as ferramentas permitidas à função. O rodapé do site contém a entrada Área da equipe. Não há cadastro público de funcionários nem login Google para a equipe.
+
+O primeiro responsável cria seu acesso local com `npm run admin:setup`. Esse comando não promove contas de clientes nem transforma funcionários existentes em administradores. A partir daí, use **Funcionários** para criar acessos, escolher funções, redefinir senhas e desativar pessoas. É possível alterar a própria senha em Minha senha. Mudanças de função, desativação e redefinições encerram as sessões afetadas. A sessão da equipe dura até oito horas.
+
+Cadastros de clientes e eventuais permissões antigas permanecem preservados no banco, mas não concedem acesso à nova área. O responsável precisa preparar seu acesso independente. Nenhuma senha ou conta antiga é copiada pela migração.
+
+Para preparar o primeiro responsável **na base separada da apresentação**, inicie a apresentação e execute manualmente `npm run admin:setup -- --presentation` em outro terminal local. Esse comando pede as credenciais escolhidas pelo responsável. Iniciar o site ou o túnel nunca cria contas ou senhas automaticamente. O acesso assim preparado pertence somente à apresentação; a instalação normal continua independente.
 
 ## Arquivos e dados
 
