@@ -29,14 +29,16 @@ async function stop(child){
 }
 function ended(child){return new Promise(resolve=>{child.once('error',error=>resolve(error.message));child.once('exit',code=>resolve('processo encerrado ('+code+')'));});}
 function record(stream,path,onText){let queue=Promise.resolve();stream.on('data',buffer=>{const text=buffer.toString();queue=queue.then(()=>appendFile(path,text)).catch(()=>{});onText?.(text);});}
-async function waitForHttp(url,attempts){
+async function waitForHttp(url,attempts,required=true){
   for(let i=0;i<attempts&&!stopping;i++){
-    try{const response=await fetch(url,{signal:AbortSignal.timeout(4000)});await response.body?.cancel();if(response.ok)return;}catch{}
+    try{const response=await fetch(url,{signal:AbortSignal.timeout(4000)});await response.body?.cancel();if(response.ok)return true;}catch{}
     await delay(500);
   }
-  throw Error('O endereço ainda não respondeu: '+url);
+  if(required)throw Error('O endereço ainda não respondeu: '+url);
+  return false;
 }
 async function session(){
+  let publicVerified=false;
   let resolveUrl,rejectUrl,buffer='';
   const urlReady=new Promise((resolve,reject)=>{resolveUrl=resolve;rejectUrl=reject;});
   tunnel=spawn(cloudflared,['tunnel','--url','http://127.0.0.1:'+port,'--protocol','http2','--no-autoupdate'],{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -55,14 +57,14 @@ async function session(){
   const serverLog=join(output,'presentation-supervisor-server.log');
   record(server.stdout,serverLog);record(server.stderr,serverLog);
   await Promise.race([
-    (async()=>{await waitForHttp('http://127.0.0.1:'+port+'/api/store',20);await waitForHttp(url+'/api/store',12);})(),
+    (async()=>{await waitForHttp('http://127.0.0.1:'+port+'/api/store',20);publicVerified=await waitForHttp(url+'/api/store',60,false);})(),
     tunnelEnded.then(reason=>{throw Error(reason);}),
     serverEnded.then(reason=>{throw Error(reason);})
   ]);
   await writeFile(join(output,'presentation-current.json'),JSON.stringify({url,port,supervisorPid:process.pid,serverPid:server.pid,tunnelPid:tunnel.pid,startedAt:new Date().toISOString()}));
   await writeFile(join(output,'ABRIR-SITE.url'),'[InternetShortcut]\r\nURL='+url+'\r\n');
   await writeFile(join(output,'ABRIR-ADMIN.url'),'[InternetShortcut]\r\nURL='+url+'/admin\r\n');
-  console.log('\nAPRESENTAÇÃO PRONTA\nSite:  '+url+'\nAdmin: '+url+'/admin\n');
+  console.log('\n'+(publicVerified?'APRESENTAÇÃO PRONTA':'SITE LOCAL PRONTO; AGUARDANDO RESOLUÇÃO DO LINK PÚBLICO')+'\nSite:  '+url+'\nAdmin: '+url+'/admin\n');
   console.log('Mantenha esta janela e o computador ligados. Ctrl+C encerra a apresentação.');
   console.log('Base separada: os clientes e pedidos da instalação normal não são alterados.');
   console.log('O administrador precisa estar cadastrado nessa base; nenhum acesso é criado automaticamente.');
