@@ -1,3 +1,4 @@
+import {readChat,sendChat,markChatRead,chatInbox,customerChatUnread} from '@/lib/chat-repository';
 import {currentStaff,requireStaff} from '@/lib/staff-auth';
 import {createStaff,listStaff,updateStaff,resetStaffPassword} from '@/lib/staff-repository';
 import { z } from 'zod';
@@ -128,6 +129,7 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
     if(path==='account'&&method==='GET')return json(await customerAccount(request));
     if(path.startsWith('account/')){
       const customer=await requireCustomer(request);
+      if(path==='account/chat-unread'&&method==='GET')return json(await customerChatUnread(request));
       if(path==='account/profile'&&method==='PUT')return json({customer:await updateProfile(customer.id,await body(request))});
       if(path==='account/addresses'&&method==='GET')return json({addresses:await listAddresses(customer.id)});
       if(path==='account/addresses'&&method==='POST')return json({address:await saveAddress(customer.id,await body(request))},201);
@@ -142,6 +144,12 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
         const owned=await Promise.all(result.results.map(async order=>({...await publicOrder(order),address:order.address,name:order.name,phone:order.phone})));
         return json({orders:owned,hasMore:result.results.length===20});
       }
+    }
+    const customerChat=path.match(/^orders\/([a-f0-9-]{36})\/messages(\/read)?$/);
+    if(customerChat){
+      if(method==='GET'&&!customerChat[2])return json(await readChat(request,customerChat[1],'customer'));
+      if(method==='POST'&&customerChat[2])return json(await markChatRead(request,customerChat[1],'customer',await body(request)));
+      if(method==='POST'){const result=await sendChat(request,customerChat[1],'customer',await body(request));return json(result,result.duplicate?200:201);}
     }
     if(path==='orders'&&method==='POST')return await createOrder(request);
     if(path==='pix/webhook'&&method==='POST')return await webhook(request);
@@ -158,8 +166,15 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
     }
     if(path.startsWith('admin/')){
       const staff=await requireStaff(request);
-      const operational=path==='admin/orders'&&method==='GET'||/^admin\/orders\/[a-f0-9-]{36}$/.test(path)&&method==='PATCH';
+      const staffChat=path.match(/^admin\/orders\/([a-f0-9-]{36})\/messages(\/read)?$/);
+      const operational=Boolean(staffChat)||path==='admin/chat/inbox'||path==='admin/orders'&&method==='GET'||/^admin\/orders\/[a-f0-9-]{36}$/.test(path)&&method==='PATCH';
       if(staff.role!=='admin'&&!operational)throw new HttpError(403,'Sua função não tem permissão para essa operação.');
+      if(path==='admin/chat/inbox'&&method==='GET')return json(await chatInbox(request));
+      if(staffChat){
+        if(method==='GET'&&!staffChat[2])return json(await readChat(request,staffChat[1],'staff'));
+        if(method==='POST'&&staffChat[2])return json(await markChatRead(request,staffChat[1],'staff',await body(request)));
+        if(method==='POST'){const result=await sendChat(request,staffChat[1],'staff',await body(request));return json(result,result.duplicate?200:201);}
+      }
       if(path==='admin/team'&&method==='GET')return json({members:await listStaff()});
       if(path==='admin/team'&&method==='POST')return json({member:await createStaff(request,await body(request),staff)},201);
       if(/^admin\/team\/[A-Za-z0-9-]{1,100}$/.test(path)&&method==='PUT')return json(updateStaff(staff,path.split('/')[2],await body(request)));

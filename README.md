@@ -39,6 +39,14 @@ Cadastros de clientes e eventuais permissões antigas permanecem preservados no 
 
 Para preparar o primeiro responsável **na base separada da apresentação**, inicie a apresentação e execute manualmente `npm run admin:setup -- --presentation` em outro terminal local. Esse comando pede as credenciais escolhidas pelo responsável. Iniciar o site ou o túnel nunca cria contas ou senhas automaticamente. O acesso assim preparado pertence somente à apresentação; a instalação normal continua independente.
 
+## Chat dos pedidos
+
+O cliente abre **Falar com a equipe** no acompanhamento do pedido ou em Minha conta > Meus pedidos. As respostas geram contadores na conta. Funcionários usam **Conversas** ou o chat nos detalhes do pedido. A cozinha acessa apenas pedidos confirmados, em preparo ou prontos; atendimento e administração continuam atendendo as outras etapas.
+
+O histórico é privado por pedido e usa as sessões já existentes. Cada funcionário tem seu próprio marcador de leitura, e o cliente vê quando alguém da equipe visualizou a mensagem. Mensagens antigas podem ser carregadas pelo botão de histórico. O texto aceita até 2.000 caracteres; novas tentativas de envio não duplicam uma mensagem já recebida. Há limites de envio contra abuso.
+
+A conversa aberta atualiza a cada três segundos; a caixa de entrada da equipe, a cada cinco, e os contadores de clientes, a cada oito. Abas em segundo plano suspendem essas consultas até voltarem a ficar visíveis. A primeira versão usa texto e avisos dentro do site. Não depende de serviço externo de mensagens. Alterações combinadas no chat precisam ser confirmadas pela equipe e não mudam o pedido automaticamente.
+
 ## Arquivos e dados
 
 O banco fica em `data/castelinho.sqlite` por padrão. Para usar outro caminho, configure `DATABASE_PATH` no ambiente. O arquivo `.env.local`, o banco, backups, dependências e saídas de testes ficam fora do Git. O repositório contém código, migrações e configurações de exemplo.

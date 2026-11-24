@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./brand.css";
 import "./customer.css";
+import './chat.css';
 
 export const metadata: Metadata = {
   title: "Castelinho Pizzaria | Peça do seu jeito",

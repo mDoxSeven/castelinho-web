@@ -185,4 +185,75 @@ test('a mesma pessoa pode ter credenciais distintas de cliente e funcionário',a
   const members=await (await call('admin/team','GET',undefined,manager)).json();
   assert.ok(members.members.every(member=>!('password' in member)&&!('token' in member)));
 });
+const chatKitchen={cookies:new Map()};let chatKitchenId,firstMessage,firstMessageKey,staffReply,bobChatOrder,bobMessage;
+const room=(id=orderId)=>'orders/'+id+'/messages';
+const staffRoom=(id=orderId)=>'admin/'+room(id);
+test('chat exige o dono do pedido ou um funcionário autorizado, sem aceitar o token de outro cliente',async()=>{
+  await call('customer-auth/sign-in/email','POST',{email:'ana@example.test',password},alice);
+  assert.equal((await call(room(),'GET',undefined,anonymous)).status,401);
+  assert.equal((await call(room(),'GET',undefined,bob,{'x-order-token':orderToken})).status,404);
+  assert.equal((await call(room(),'GET',undefined,manager)).status,401);
+  assert.equal((await call(staffRoom(),'GET',undefined,alice)).status,403);
+  const created=await call('admin/team','POST',{name:'Cozinha Chat QA',email:'cozinha-chat@example.test',password,role:'cozinha'},manager);assert.equal(created.status,201);chatKitchenId=(await created.json()).member.id;
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email:'cozinha-chat@example.test',password},chatKitchen)).status,200);
+  for(const jar of [manager,attendant,chatKitchen])assert.equal((await call(staffRoom(),'GET',undefined,jar)).status,200);
+});
+test('chat valida texto e autoria e torna tentativas repetidas idempotentes',async()=>{
+  for(const payload of [{body:' ',clientKey:crypto.randomUUID()},{body:'x'.repeat(2001),clientKey:crypto.randomUUID()},{body:'Olá',clientKey:crypto.randomUUID(),authorRole:'admin'},{body:'Olá\u0000',clientKey:crypto.randomUUID()}])assert.equal((await call(room(),'POST',payload,alice)).status,400);
+  firstMessageKey=crypto.randomUUID();const payload={body:'  Sem cebola, por favor.  ',clientKey:firstMessageKey};
+  let response=await call(room(),'POST',payload,alice);assert.equal(response.status,201);firstMessage=(await response.json()).message;
+  assert.equal(firstMessage.body,'Sem cebola, por favor.');assert.equal(firstMessage.authorRole,'Cliente');assert.equal(firstMessage.mine,true);assert.equal('authorId' in firstMessage,false);
+  response=await call(room(),'POST',payload,alice);assert.equal(response.status,200);assert.equal((await response.json()).message.id,firstMessage.id);
+  assert.equal((await call(room(),'POST',{...payload,body:'Texto alterado'},alice)).status,409);
+  assert.equal((await call(room(),'POST',{body:'Ataque',clientKey:crypto.randomUUID()},alice,{Origin:'https://externo.test'})).status,403);
+});
+test('avisos e leitura são privados e individualizados; consultar mensagens não marca como lidas',async()=>{
+  for(const jar of [manager,attendant,chatKitchen]){const inbox=await (await call('admin/chat/inbox','GET',undefined,jar)).json();assert.equal(inbox.totalUnread,1);assert.equal(inbox.rooms[0].id,orderId);assert.equal(inbox.rooms[0].needsReply,true);assert.ok(!('address' in inbox.rooms[0])&&!('total' in inbox.rooms[0]));}
+  await call(staffRoom(),'GET',undefined,manager);
+  assert.equal((await (await call('admin/chat/inbox','GET',undefined,manager)).json()).totalUnread,1);
+  assert.equal((await call(staffRoom()+'/read','POST',{lastReadId:firstMessage.id},manager)).status,200);
+  assert.equal((await (await call('admin/chat/inbox','GET',undefined,manager)).json()).totalUnread,0);
+  assert.equal((await (await call('admin/chat/inbox','GET',undefined,attendant)).json()).totalUnread,1);
+  let response=await call(staffRoom(),'POST',{body:'<img src=x onerror=alert(1)> Vamos conferir com a cozinha.',clientKey:crypto.randomUUID()},attendant);assert.equal(response.status,201);staffReply=(await response.json()).message;assert.equal(staffReply.authorRole,'Atendimento');
+  const unread=await (await call('account/chat-unread','GET',undefined,alice)).json();assert.equal(unread.unread,1);assert.equal(unread.orders[0].id,orderId);
+  assert.equal((await (await call('account/chat-unread','GET',undefined,bob)).json()).unread,0);
+  const received=await (await call(room(),'GET',undefined,alice)).json();assert.equal(received.otherReadId,firstMessage.id);assert.equal(received.messages[1].body,staffReply.body);assert.equal(received.messages[1].mine,false);assert.equal('author_id' in received.messages[1],false);
+  const read=await (await call(room()+'/read','POST',{lastReadId:staffReply.id},alice)).json();assert.equal(read.unread,0);
+  const olderRead=await (await call(room()+'/read','POST',{lastReadId:firstMessage.id},alice)).json();assert.equal(olderRead.lastReadId,staffReply.id);
+  assert.equal((await (await call(staffRoom()+'?summary=1','GET',undefined,attendant)).json()).otherReadId,staffReply.id);
+});
+test('conversas e marcadores de leitura nunca atravessam pedidos',async()=>{
+  const order=await call('orders','POST',{key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Beto QA',phone:'11999999999',email:'beto@example.test',address:'',zoneId:null,mode:'pickup',paymentMethod:'cash',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]},bob);assert.equal(order.status,201);bobChatOrder=(await order.json()).id;
+  const response=await call(room(bobChatOrder),'POST',{body:'Pedido do Beto',clientKey:crypto.randomUUID()},bob);assert.equal(response.status,201);bobMessage=(await response.json()).message;
+  assert.equal((await call(room(bobChatOrder),'GET',undefined,alice)).status,404);
+  assert.equal((await call(room()+'/read','POST',{lastReadId:bobMessage.id},alice)).status,400);
+  assert.equal((await call(room(),'POST',{body:'Outra pessoa',clientKey:crypto.randomUUID()},bob)).status,404);
+  assert.equal((await call(room()+'?after=-1','GET',undefined,alice)).status,400);
+  assert.equal((await call(room()+'?after=0&before=100','GET',undefined,alice)).status,400);
+  assert.equal((await (await call('account/chat-unread','GET',undefined,bob)).json()).orders.some(row=>row.id===orderId),false);
+});
+test('histórico paginado e atualização incremental não perdem nem duplicam mensagens',async()=>{
+  for(let i=0;i<85;i++)assert.equal((await call(staffRoom(),'POST',{body:'Histórico '+i,clientKey:crypto.randomUUID()},attendant)).status,201);
+  const latest=await (await call(room(),'GET',undefined,alice)).json();assert.equal(latest.messages.length,40);assert.equal(latest.hasMore,true);assert.ok(latest.messages.every((m,i,list)=>i===0||m.id>list[i-1].id));
+  const previous=await (await call(room()+'?before='+latest.messages[0].id,'GET',undefined,alice)).json();assert.equal(previous.messages.length,40);assert.ok(previous.messages.at(-1).id<latest.messages[0].id);
+  const expected=rawDatabase().prepare('SELECT m.id FROM order_messages m JOIN orders o ON o.id=m.order_id WHERE o.public_id=? ORDER BY m.id').all(orderId).map(row=>row.id);
+  const actual=[];let after=0;
+  while(true){const page=await (await call(room()+'?after='+after,'GET',undefined,alice)).json();actual.push(...page.messages.map(row=>row.id));if(!page.hasMore)break;after=page.messages.at(-1).id;}
+  assert.deepEqual(actual,expected);assert.equal(actual.includes(bobMessage.id),false);
+});
+test('cozinha perde acesso ao pedido fora da fila e acessos desativados não podem conversar',async()=>{
+  assert.equal((await call(staffRoom(),'POST',{body:'Sua pizza está pronta.',clientKey:crypto.randomUUID()},chatKitchen)).status,201);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'out_for_delivery'},attendant)).status,200);
+  assert.equal((await call(staffRoom(),'GET',undefined,chatKitchen)).status,404);
+  assert.equal((await call(staffRoom(),'POST',{body:'Mensagem fora da fila',clientKey:crypto.randomUUID()},chatKitchen)).status,404);
+  assert.equal((await (await call('admin/chat/inbox','GET',undefined,chatKitchen)).json()).rooms.some(row=>row.id===orderId),false);
+  assert.equal((await call(staffRoom(),'GET',undefined,attendant)).status,200);
+  assert.equal((await call('admin/team/'+chatKitchenId,'PUT',{name:'Cozinha Chat QA',role:'cozinha',active:false},manager)).status,200);
+  assert.equal((await call('admin/chat/inbox','GET',undefined,chatKitchen)).status,403);
+});
+test('limite de envio protege o chat e permite repetir uma tentativa já recebida',async()=>{
+  let blocked=false;for(let i=0;i<65;i++){const response=await call(room(),'POST',{body:'Mensagem '+i,clientKey:crypto.randomUUID()},alice);if(response.status===429){blocked=true;break;}assert.equal(response.status,201);}assert.equal(blocked,true);
+  assert.equal((await call(room(),'POST',{body:'Sem cebola, por favor.',clientKey:firstMessageKey},alice)).status,200);
+  assert.equal((await call(room(),'GET',undefined,alice)).status,200);
+});
 test.after(()=>{rawDatabase().close();for(const name of readdirSync(temporary)){try{unlinkSync(join(temporary,name));}catch{}}try{rmdirSync(temporary);}catch{}});

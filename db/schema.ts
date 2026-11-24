@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, sqliteTable, text, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { integer, sqliteTable, text, index, uniqueIndex,primaryKey } from 'drizzle-orm/sqlite-core';
 
 export const configuration = sqliteTable('configuration', {
   key: text('key').primaryKey(), value: text('value').notNull(),
@@ -106,3 +106,16 @@ export const staffMembers=sqliteTable('staff_members',{
   role:text('role').notNull(),active:integer('active').notNull().default(1),
   createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
 });
+
+export const orderMessages=sqliteTable('order_messages',{
+  id:integer('id').primaryKey({autoIncrement:true}),
+  orderId:integer('order_id').notNull().references(()=>orders.id,{onDelete:'cascade'}),
+  authorType:text('author_type').notNull(),authorId:text('author_id').notNull(),
+  authorName:text('author_name').notNull(),authorRole:text('author_role'),
+  body:text('body').notNull(),clientKey:text('client_key').notNull(),createdAt:text('created_at').notNull(),
+},table=>[index('order_messages_timeline').on(table.orderId,table.id),uniqueIndex('order_messages_retry').on(table.orderId,table.authorType,table.authorId,table.clientKey)]);
+export const orderChatReads=sqliteTable('order_chat_reads',{
+  orderId:integer('order_id').notNull().references(()=>orders.id,{onDelete:'cascade'}),
+  readerType:text('reader_type').notNull(),readerId:text('reader_id').notNull(),
+  lastReadId:integer('last_read_id').notNull().default(0),updatedAt:text('updated_at').notNull(),
+},table=>[primaryKey({columns:[table.orderId,table.readerType,table.readerId]})]);
