@@ -1,0 +1,217 @@
+import { z } from 'zod';
+import { cartItemSchema,catalogSchema,settingsSchema,priceCart,isOpen,nextStatus } from '@/lib/domain';
+import { database,getSettings,getCatalog,setConfig,adminUser,pixAvailable,digest,safeEqual,HttpError,limit,mercadoPago,reconcile,publicOrder,runtime,siteOrigin,type Order } from '@/lib/server';
+import {currentCustomer,requireCustomer,customerAccount,googleAvailable,recoveryAvailable} from '@/lib/customer-auth';
+import {listAddresses,findAddress,saveAddress,deleteAddress,updateProfile,findCustomer,customerView} from '@/lib/customer-repository';
+import {customerProfileSchema,formatAddress,normalizeNeighborhood} from '@/lib/customer-domain';
+
+export const dynamic='force-dynamic';
+const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
+const orderInput=z.object({
+  key:z.string().uuid(),token:z.string().regex(/^[a-f0-9]{64}$/),
+  name:z.string().trim().min(2).max(100),phone:z.string().regex(/^\d{10,11}$/),email:z.string().email().max(180),
+  cpf:z.string().regex(/^\d{11}$/).optional(),address:z.string().trim().max(300),zoneId:z.string().max(80).nullable(),
+  mode:z.enum(['delivery','pickup']),paymentMethod:z.enum(['pix','cash']),note:z.string().trim().max(500),
+  items:z.array(cartItemSchema).min(1).max(40),consent:z.literal(true),
+  expectedTotal:z.number().int().min(1).max(60000000),
+  addressId:z.string().uuid().nullable().default(null),
+});
+const getOrder=(id:string)=>database().prepare('SELECT * FROM orders WHERE public_id=?').bind(id).first<Order>();
+
+async function ownedOrder(request:Request,id:string){
+  const order=await getOrder(id);const token=request.headers.get('x-order-token')??'';
+  if(order?.customer_id){
+    const customer=await currentCustomer(request);
+    if(!customer||customer.id!==order.customer_id)throw new HttpError(404,'Pedido não encontrado na sua conta.');
+    return order;
+  }
+  if(!order||!safeEqual(order.token_hash,await digest(token)))throw new HttpError(404,'Pedido não encontrado neste dispositivo.');
+  return order;
+}
+async function body(request:Request){
+  if(Number(request.headers.get('content-length')??0)>80000)throw new HttpError(413,'Dados muito grandes.');
+  const raw=await request.text();if(raw.length>80000)throw new HttpError(413,'Dados muito grandes.');
+  try{return JSON.parse(raw);}catch{throw new HttpError(400,'Dados inválidos.');}
+}
+async function createOrder(request:Request){
+  const customer=await requireCustomer(request);
+  const input=orderInput.parse(await body(request));
+  const requestHash=await digest(JSON.stringify({...input,customerId:customer.id}));
+  const tokenHash=await digest(input.token);
+  let order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
+  if(order&&(order.customer_id!==customer.id||!safeEqual(order.request_hash,requestHash)||!safeEqual(order.token_hash,tokenHash)))throw new HttpError(409,'O pedido mudou. Atualize a sacola e tente novamente.');
+  if(!order){
+    await limit(request,'checkout',12);
+    const [settings,catalog]=await Promise.all([getSettings(),getCatalog()]);
+    if(!customerProfileSchema.safeParse({name:customer.name,phone:customer.phone}).success)throw new HttpError(400,'Complete seu nome e telefone em Minha conta antes de pedir.');
+    if(!isOpen(settings))throw new HttpError(409,'A pizzaria não está recebendo pedidos agora.');
+    if(input.mode==='pickup'&&!settings.pickupEnabled)throw new HttpError(400,'A retirada está indisponível.');
+    const address=input.mode==='delivery'&&input.addressId?await findAddress(customer.id,input.addressId):null;
+    const zone=settings.zones.find(z=>z.id===(address?.zoneId??input.zoneId)&&z.active);
+    if(input.mode==='delivery'&&(!address||!zone||!address.zoneId&&normalizeNeighborhood(address.neighborhood)!==normalizeNeighborhood(zone.name)))throw new HttpError(400,'Escolha um endereço salvo em um bairro atendido pela pizzaria.');
+    if(input.paymentMethod==='cash'&&!settings.cashEnabled)throw new HttpError(400,'O pagamento na entrega está indisponível.');
+    if(input.paymentMethod==='pix'&&(!pixAvailable(settings)||!input.cpf))throw new HttpError(400,'O Pix ainda não está disponível. Escolha outra forma de pagamento.');
+    const priced=priceCart(input.items,catalog);
+    if(priced.subtotal<settings.minimumOrder)throw new HttpError(400,'O valor está abaixo do pedido mínimo.');
+    const fee=input.mode==='delivery'?zone!.fee:0;
+    if(input.expectedTotal!==priced.subtotal+fee)throw new HttpError(409,'O cardápio ou a taxa mudou. Atualize a página e confira os valores antes de pedir.');
+    const id=crypto.randomUUID();const now=new Date().toISOString();
+    await database().prepare('INSERT INTO orders(public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING')
+      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,input.mode==='delivery'?formatAddress(address!):'Retirada na pizzaria',input.mode==='delivery'?zone!.name:'Retirada',input.mode,input.note,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
+    order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
+    if(!order||!safeEqual(order.request_hash,requestHash))throw new HttpError(409,'Pedido divergente. Atualize a sacola.');
+  }
+  if(order.payment_method==='pix'&&!order.provider_id&&order.status==='awaiting_payment'){
+    const payment=await mercadoPago('/v1/payments',{method:'POST',headers:{'X-Idempotency-Key':order.public_id},body:JSON.stringify({transaction_amount:order.total/100,description:`Pedido Castelinho #${order.id}`,payment_method_id:'pix',external_reference:order.public_id,notification_url:runtime().PUBLIC_SITE_URL+'/api/pix/webhook',date_of_expiration:new Date(Date.now()+30*60000).toISOString(),payer:{email:order.email,first_name:order.name,identification:{type:'CPF',number:input.cpf}}})});
+    if(!payment.id)throw new HttpError(502,'Não foi possível gerar o Pix. Tente novamente.');
+    const tx=payment.point_of_interaction?.transaction_data;
+    const pix=tx?{code:tx.qr_code,image:tx.qr_code_base64,expiresAt:payment.date_of_expiration}:null;
+    await database().prepare('UPDATE orders SET provider_id=?,payment_data=?,updated_at=? WHERE public_id=? AND provider_id IS NULL').bind(String(payment.id),JSON.stringify(pix),new Date().toISOString(),order.public_id).run();
+    order=(await getOrder(order.public_id))!;
+    await reconcile(order,payment);
+    order=(await getOrder(order.public_id))!;
+  }
+  return json(await publicOrder(order),201);
+}
+async function webhook(request:Request){
+  const env=runtime();if(!env.MP_WEBHOOK_SECRET||!env.MP_ACCESS_TOKEN)throw new HttpError(503,'Pix não configurado.');
+  const url=new URL(request.url);const id=url.searchParams.get('data.id')??'';
+  const requestId=request.headers.get('x-request-id')??'';
+  const signature=request.headers.get('x-signature')??'';
+  const fields=Object.fromEntries(signature.split(',').map(p=>p.trim().split('=')));
+  if(!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!requestId||!fields.ts||!fields.v1)throw new HttpError(401,'Assinatura ausente.');
+  const timestamp=Number(fields.ts);const ms=timestamp<1e12?timestamp*1000:timestamp;
+  if(!Number.isFinite(ms)||Math.abs(Date.now()-ms)>10*60000)throw new HttpError(401,'Assinatura expirada.');
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.MP_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const manifest=`id:${id.toLowerCase()};request-id:${requestId};ts:${fields.ts};`;
+  const expected=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(manifest)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+  if(!safeEqual(expected,fields.v1))throw new HttpError(401,'Assinatura inválida.');
+  const order=await database().prepare('SELECT * FROM orders WHERE provider_id=?').bind(id).first<Order>();
+  if(!order)return json({received:true});
+  const payment=await mercadoPago('/v1/payments/'+encodeURIComponent(id));
+  await reconcile(order,payment);
+  return json({received:true});
+}
+function dateRange(url:URL){
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const from=url.searchParams.get('from')??today;const to=url.searchParams.get('to')??today;
+  const valid=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00-03:00'));
+  if(!valid(from)||!valid(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000)throw new HttpError(400,'Escolha um período válido, de até um ano.');
+  return [new Date(from+'T00:00:00-03:00').toISOString(),new Date(Date.parse(to+'T00:00:00-03:00')+86400000).toISOString()];
+}
+async function report(url:URL){
+  const range=dateRange(url);const db=database();
+  const paid="payment_status='paid' AND status<>'cancelled'";
+  const result=await db.batch([
+    db.prepare(`SELECT COUNT(*) orders,COALESCE(SUM(CASE WHEN ${paid} THEN total ELSE 0 END),0) revenue,COALESCE(SUM(CASE WHEN ${paid} THEN 1 ELSE 0 END),0) paidOrders,COALESCE(SUM(CASE WHEN ${paid} THEN delivery_fee ELSE 0 END),0) deliveryRevenue,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled,COALESCE(SUM(CASE WHEN refund_needed=1 THEN total ELSE 0 END),0) refunds FROM orders WHERE created_at>=? AND created_at<?`).bind(...range),
+    db.prepare(`SELECT neighborhood name,COUNT(*) count,SUM(total) revenue FROM orders WHERE created_at>=? AND created_at<? AND ${paid} AND mode='delivery' GROUP BY neighborhood ORDER BY count DESC,revenue DESC`).bind(...range),
+    db.prepare(`SELECT substr(datetime(created_at,'-3 hours'),1,10) day,SUM(total) revenue,COUNT(*) count FROM orders WHERE created_at>=? AND created_at<? AND ${paid} GROUP BY day ORDER BY day`).bind(...range),
+    db.prepare(`SELECT payment_method name,COUNT(*) count,SUM(total) revenue FROM orders WHERE created_at>=? AND created_at<? AND ${paid} GROUP BY payment_method`).bind(...range),
+    db.prepare(`SELECT json_extract(j.value,'$.name') name,SUM(json_extract(j.value,'$.quantity')) quantity,SUM(json_extract(j.value,'$.total')) revenue FROM orders o,json_each(o.items) j WHERE o.created_at>=? AND o.created_at<? AND ${paid} GROUP BY name ORDER BY quantity DESC LIMIT 10`).bind(...range),
+  ]);
+  return json({summary:result[0].results[0],neighborhoods:result[1].results,days:result[2].results,payments:result[3].results,products:result[4].results});
+}
+async function handle(request:Request,context:{params:Promise<{path:string[]}>}){
+  try{
+    const path=(await context.params).path.join('/');const method=request.method;const url=new URL(request.url);
+    if(method!=='GET'&&path!=='pix/webhook'){
+      if(request.headers.get('origin')!==siteOrigin(request))throw new HttpError(403,'Origem não autorizada.');
+      if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'Envie dados em JSON.');
+    }
+    if(path==='store'&&method==='GET'){
+      const [settings,catalog,admin,customer]=await Promise.all([getSettings(),getCatalog(),adminUser(request),currentCustomer(request)]);
+      return json({settings,catalog,open:isOpen(settings),pixAvailable:pixAvailable(settings),admin:Boolean(admin),customer:customer?{name:customer.name}:null});
+    }
+    if(path==='account'&&method==='GET')return json(await customerAccount(request));
+    if(path.startsWith('account/')){
+      const customer=await requireCustomer(request);
+      if(path==='account/profile'&&method==='PUT')return json({customer:await updateProfile(customer.id,await body(request))});
+      if(path==='account/addresses'&&method==='GET')return json({addresses:await listAddresses(customer.id)});
+      if(path==='account/addresses'&&method==='POST')return json({address:await saveAddress(customer.id,await body(request))},201);
+      if(/^account\/addresses\/[a-f0-9-]{36}$/.test(path)){
+        const id=path.split('/')[2];
+        if(method==='PUT')return json({address:await saveAddress(customer.id,await body(request),id)});
+        if(method==='DELETE'){await deleteAddress(customer.id,id);return json({deleted:true});}
+      }
+      if(path==='account/orders'&&method==='GET'){
+        const page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page')??0)||0));
+        const result=await database().prepare('SELECT * FROM orders WHERE customer_id=? ORDER BY id DESC LIMIT 20 OFFSET ?').bind(customer.id,page*20).all<Order>();
+        const owned=await Promise.all(result.results.map(async order=>({...await publicOrder(order),address:order.address,name:order.name,phone:order.phone})));
+        return json({orders:owned,hasMore:result.results.length===20});
+      }
+    }
+    if(path==='orders'&&method==='POST')return await createOrder(request);
+    if(path==='pix/webhook'&&method==='POST')return await webhook(request);
+    if(/^orders\/[a-f0-9-]{36}$/.test(path)&&method==='GET'){
+      const order=await ownedOrder(request,path.split('/')[1]);return json(await publicOrder(order));
+    }
+    if(/^orders\/[a-f0-9-]{36}\/refresh-payment$/.test(path)&&method==='POST'){
+      await limit(request,'pix-poll',120);
+      const order=await ownedOrder(request,path.split('/')[1]);
+      if(order.payment_method==='pix'&&order.provider_id&&order.payment_status==='pending'){
+        await reconcile(order,await mercadoPago('/v1/payments/'+encodeURIComponent(order.provider_id)));
+      }
+      return json(await publicOrder((await getOrder(order.public_id))!));
+    }
+    if(path.startsWith('admin/')){
+      const admin=await adminUser(request);if(!admin)throw new HttpError(403,'Entre com a conta administradora para continuar.');
+      if(path==='admin/settings'&&method==='PUT'){
+        const settings=settingsSchema.parse(await body(request));
+        if(settings.acceptingOrders&&!settings.cashEnabled&&!pixAvailable(settings))throw new HttpError(400,'Conecte o Mercado Pago ou ative dinheiro antes de abrir a loja.');
+        await setConfig('settings',settings);return json({saved:true});
+      }
+      if(path==='admin/catalog'&&method==='PUT'){
+        const catalog=catalogSchema.parse(await body(request));await setConfig('catalog',catalog);return json({saved:true});
+      }
+      if(path==='admin/integrations'&&method==='GET'){
+        const e=runtime();return json({pixToken:Boolean(e.MP_ACCESS_TOKEN),pixWebhook:Boolean(e.MP_WEBHOOK_SECRET),pixUrl:Boolean(e.PUBLIC_SITE_URL),pdvConnected:false,account:admin.email,customerAuthReady:Boolean(e.BETTER_AUTH_SECRET),googleLoginReady:googleAvailable(),customerRecoveryReady:recoveryAvailable(),googleCallback:siteOrigin(request)+'/api/customer-auth/callback/google'});
+      }
+      if(path==='admin/reports'&&method==='GET')return await report(url);
+      if(path==='admin/orders'&&method==='GET'){
+        const range=dateRange(url);const page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page')??0)||0));
+        const result=await database().prepare('SELECT * FROM orders WHERE created_at>=? AND created_at<? ORDER BY id DESC LIMIT 100 OFFSET ?').bind(...range,page*100).all<Order>();
+        return json({orders:result.results.map(o=>({...o,token_hash:undefined,request_hash:undefined,request_key:undefined,payment_data:undefined,items:JSON.parse(o.items)})),hasMore:result.results.length===100});
+      }
+      if(path==='admin/customers'&&method==='GET'){
+        const result=await database().prepare(`SELECT c.id,c.phone,c.name,c.email,
+          COALESCE((SELECT a.neighborhood FROM customer_addresses a WHERE a.customer_id=c.id ORDER BY a.is_default DESC,a.created_at LIMIT 1),'') neighborhood,
+          COUNT(o.id) orders,COALESCE(SUM(CASE WHEN o.payment_status='paid' AND o.status<>'cancelled' THEN o.total ELSE 0 END),0) total,
+          MAX(o.created_at) lastOrder,c.created_at registeredAt,1 registered
+          FROM customers c LEFT JOIN orders o ON o.customer_id=c.id GROUP BY c.id
+          UNION ALL
+          SELECT 'guest:'||phone id,phone,MAX(name) name,MAX(email) email,MAX(neighborhood) neighborhood,COUNT(*) orders,
+          COALESCE(SUM(CASE WHEN payment_status='paid' AND status<>'cancelled' THEN total ELSE 0 END),0) total,MAX(created_at) lastOrder,MIN(created_at) registeredAt,0 registered
+          FROM orders WHERE customer_id IS NULL GROUP BY phone ORDER BY registeredAt DESC LIMIT 500`).all();
+        return json({customers:result.results});
+      }
+      if(/^admin\/customers\/[a-f0-9-]{36}$/.test(path)&&method==='GET'){
+        const id=path.split('/')[2];const customer=await findCustomer(id);if(!customer)throw new HttpError(404,'Cliente não encontrado.');
+        return json({customer:customerView(customer),addresses:await listAddresses(id)});
+      }
+      if(/^admin\/orders\/[a-f0-9-]{36}$/.test(path)&&method==='PATCH'){
+        const input=z.object({action:z.enum(['status','paid']),status:z.string().optional()}).parse(await body(request));
+        const order=await getOrder(path.split('/')[2]);if(!order)throw new HttpError(404,'Pedido não encontrado.');
+        const now=new Date().toISOString();
+        if(input.action==='paid'){
+          if(order.payment_method!=='cash'||order.status==='cancelled')throw new HttpError(409,'Esse pagamento precisa ser confirmado pela operadora.');
+          await database().prepare("UPDATE orders SET payment_status='paid',paid_at=COALESCE(paid_at,?),updated_at=? WHERE public_id=? AND payment_method='cash' AND status<>'cancelled'").bind(now,now,order.public_id).run();
+        }else{
+          const status=input.status??'';
+          if(!nextStatus[order.status]?.includes(status)||status==='out_for_delivery'&&order.mode==='pickup')throw new HttpError(409,'Essa mudança de etapa não é permitida.');
+          if(status==='completed'&&order.payment_status!=='paid')throw new HttpError(409,'Confirme o recebimento antes de concluir o pedido.');
+          const result=await database().prepare("UPDATE orders SET status=?,updated_at=?,refund_needed=CASE WHEN ?='cancelled' AND payment_status='paid' THEN 1 ELSE refund_needed END WHERE public_id=? AND status=?").bind(status,now,status,order.public_id,order.status).run();
+          if(!result.meta.changes)throw new HttpError(409,'O pedido foi atualizado. Recarregue a lista.');
+        }
+        return json({saved:true});
+      }
+    }
+    throw new HttpError(404,'Página não encontrada.');
+  }catch(error){
+    if(error instanceof z.ZodError)return json({error:error.issues[0]?.message??'Confira os campos.'},400);
+    if(error instanceof HttpError)return json({error:error.message},error.status);
+    if(error instanceof Error&&/sacola|bebida|tamanho|sabor|borda|unidades/.test(error.message))return json({error:error.message},400);
+    console.error('store_request_failed',error instanceof Error?error.name:'unknown');
+    return json({error:'Não foi possível concluir agora. Tente novamente em instantes.'},500);
+  }
+}
+export const GET=handle;export const POST=handle;export const PUT=handle;export const PATCH=handle;export const DELETE=handle;

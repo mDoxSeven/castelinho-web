@@ -1,0 +1,13 @@
+import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {runMigrations} from './sqlite.mjs';
+const mode=process.argv[2]||'dev';
+process.env.NEXT_TELEMETRY_DISABLED??='1';
+if(!['dev','start'].includes(mode))throw new Error('Use dev ou start.');
+runMigrations();
+const require=createRequire(import.meta.url);
+const args=[require.resolve('next/dist/bin/next'),mode,'--hostname',process.env.HOST||'127.0.0.1','--port',process.env.PORT||'3000'];
+if(mode==='dev')args.push('--webpack');
+const child=spawn(process.execPath,args,{stdio:'inherit',windowsHide:true});
+child.on('exit',code=>process.exit(code??1));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>child.kill(signal));

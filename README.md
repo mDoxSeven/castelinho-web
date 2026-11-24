@@ -1,0 +1,73 @@
+# Castelinho Web
+
+Site da Pizzaria Castelinho com pedidos, conta de clientes e painel administrativo. Projeto independente em Next.js, Node.js e SQLite, executado no seu computador ou em um servidor Node.
+
+## Começar no Windows
+
+Requer Node.js 24 ou superior e npm. Nesta pasta:
+
+```powershell
+npm install
+npm run setup
+npm run admin:setup
+npm run dev
+```
+
+Abra **http://localhost:3000**. O comando de administrador pede nome, e-mail, telefone e senha no terminal; a senha não é exibida. Se o e-mail já existir, a senha será validada antes de conceder a permissão. Não há usuário ou senha de administrador padrão.
+
+`npm run setup` prepara o arquivo privado `.env.local`, gera a chave de sessão somente quando ela está ausente e aplica as migrações. O banco começa sem clientes, pedidos ou vendas de demonstração. O cardápio original da pizzaria está incluído.
+
+## O que está implementado
+
+- Cardápio com 67 sabores, 59 bebidas e sucos, tamanhos e acréscimos configuráveis.
+- Cadastro e login com e-mail e senha, sessão protegida por cookie HttpOnly e saída da conta.
+- Nome, telefone, e-mail de acesso e até oito endereços, com principal, complemento, referência, cidade, estado e CEP opcional.
+- Endereços e pedidos privados por conta. Os pedidos mantêm os dados usados na compra, mesmo após editar o cadastro.
+- Conclusão do pedido usando os dados da conta e um endereço salvo atendido pela pizzaria. A sacola é preservada durante o login.
+- Histórico e acompanhamento do pedido, incluindo confirmação Pix quando a integração de pagamento estiver configurada.
+- Painel `/admin` com pedidos, cozinha, clientes, cadastros, vendas, bairros, exportação e configurações.
+- Permissão administrativa concedida exclusivamente pelo comando local, sem depender apenas do e-mail cadastrado.
+
+## Arquivos e dados
+
+O banco fica em `data/castelinho.sqlite` por padrão. Para usar outro caminho, configure `DATABASE_PATH` no ambiente. O arquivo `.env.local`, o banco, backups, dependências e saídas de testes ficam fora do Git. O repositório contém código, migrações e configurações de exemplo.
+
+Pare o servidor antes de copiar a pasta `data` para um backup. Guarde também uma cópia privada do arquivo de ambiente. Não envie dados dos clientes ou chaves para o GitHub.
+
+## Ativar os serviços externos
+
+**Google:** a opção está integrada ao código, mas só fica disponível quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estiverem preenchidos no ambiente. A pizzaria ainda precisa criar seu aplicativo no Google Cloud. Veja [docs/LOGIN-GOOGLE.md](docs/LOGIN-GOOGLE.md). O aplicativo não une contas automaticamente apenas porque possuem o mesmo e-mail; use o método utilizado no cadastro.
+
+**Recuperação de senha:** configure `RESEND_API_KEY` e um remetente autorizado em `CUSTOMER_EMAIL_FROM`. Sem essa configuração, o sistema não oferece envio de recuperação nem simula que enviou uma mensagem. Quem está conectado pode alterar a senha em Minha conta. A confirmação de propriedade do e-mail por mensagem não está habilitada nesta versão.
+
+**Pix:** configure `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`, cadastre o webhook `${APP_URL}/api/pix/webhook` no Mercado Pago e teste a cobrança real antes de ativar. O servidor calcula os valores e consulta o pagamento na operadora. Um pagamento recebido em pedido cancelado exige acompanhamento da devolução.
+
+**Cartões:** não estão habilitados. Nenhum número de cartão ou código de segurança é aceito no cadastro. A implementação futura deverá usar a tokenização do provedor de pagamento.
+
+## Publicar em um servidor próprio
+
+```powershell
+npm ci
+npm run build
+npm start
+```
+
+Configure `APP_URL` com o endereço definitivo. Para receber conexões pela rede, configure `HOST=0.0.0.0`; o padrão é `127.0.0.1`. Use HTTPS no domínio público, com um proxy como Nginx ou a infraestrutura da hospedagem. Se estiver atrás de um proxy que substitui `X-Forwarded-For` pelo IP real, configure `TRUST_PROXY=1` e bloqueie o acesso direto ao servidor Node. Sem isso, o limite de tentativas é compartilhado por todos os acessos. O servidor precisa de um volume persistente para o SQLite. Não use armazenamento temporário de funções para o banco.
+
+O acesso público só deve ser liberado depois de configurar o administrador, os dados da pizzaria, bairros, taxas, horários e pagamentos. Configure os serviços externos no ambiente do servidor, nunca no código. A telemetria do framework fica desativada pelos comandos do projeto.
+
+## Verificação
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+```
+
+Os testes exercitam autenticação real, permissões, isolamento de endereços e pedidos, preços, idempotência, recebimentos e relatórios em um SQLite temporário. Não criam clientes no banco de uso normal. As migrações em `drizzle/` são versionadas e verificadas por hash; não altere uma migração já aplicada.
+
+O site ainda não sincroniza automaticamente pedidos, preços e estoque com o PDV instalado. Use a operação web no navegador enquanto essa integração não estiver disponível. O sistema não implementa emissão fiscal nem dispara reembolsos automaticamente.
+
+## Recursos visuais
+
+Logo fornecida pela pizzaria. Fotografia ilustrativa: [Unsplash](https://images.unsplash.com/photo-1513104890138-7c749659a591). Fontes locais Barlow Condensed e Outfit, com licenças em `public/fonts/`. Ícones Phosphor e Lucide pelo React Icons.

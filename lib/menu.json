@@ -1,0 +1,1013 @@
+{
+  "flavors": [
+    {
+      "id": "salgada-1",
+      "name": "Costela supreme",
+      "description": "Costela bovina, mussarela e barbecue.",
+      "premiumExtra": 4000,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-2",
+      "name": "Argentina",
+      "description": "Presunto, ovos, milho, bacon, cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-3",
+      "name": "Americana",
+      "description": "Presunto, bacon, ovos, cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-4",
+      "name": "Alemã",
+      "description": "Mussarela, bacon e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-5",
+      "name": "Atum",
+      "description": "Atum e cebola fatiada.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-6",
+      "name": "Atum II",
+      "description": "Atum com cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-7",
+      "name": "Atum com mussarela",
+      "description": "Atum e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-8",
+      "name": "À moda do chefe",
+      "description": "Presunto, ovos, cebola, catupiry e bacon.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-9",
+      "name": "À moda da casa",
+      "description": "Frango, calabresa moída, cebola, tomate e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-10",
+      "name": "Baiana",
+      "description": "Calabresa moída, parmesão ralado, ovos, tomate, cebola e pimenta.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-11",
+      "name": "Bacon",
+      "description": "Bacon fatiado coberto com mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-12",
+      "name": "Bacon com catupiry",
+      "description": "Catupiry, bacon e parmesão ralado.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-13",
+      "name": "Bauru",
+      "description": "Mussarela, presunto e tomate.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-14",
+      "name": "Barcelona",
+      "description": "Lombo, milho, cebola e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-15",
+      "name": "Brasileira",
+      "description": "Atum, ovos, cebola, catupiry e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-16",
+      "name": "Carmela",
+      "description": "Presunto, milho, catupiry e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-17",
+      "name": "Canadá",
+      "description": "Lombo canadense, cebola, bacon e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-18",
+      "name": "Calabresa com catupiry",
+      "description": "Calabresa fatiada, parmesão e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-19",
+      "name": "Calabresa com mussarela",
+      "description": "Calabresa fatiada coberta com mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-20",
+      "name": "Calamussa",
+      "description": "Calabresa fatiada, mussarela e rodelas de tomate.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-21",
+      "name": "Calabresa",
+      "description": "Calabresa fatiada e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-22",
+      "name": "Calabresa II",
+      "description": "Calabresa com mussarela e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-23",
+      "name": "Carne seca",
+      "description": "Carne seca, cebola e mussarela.",
+      "premiumExtra": 4000,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-24",
+      "name": "Carioca",
+      "description": "Calabresa, milho verde e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-25",
+      "name": "Castelinho",
+      "description": "Mussarela, calabresa, ovos, milho, cebola e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-26",
+      "name": "Camarão",
+      "description": "Camarão, cebola e mussarela.",
+      "premiumExtra": 4000,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-27",
+      "name": "Crocante",
+      "description": "Mussarela e batata palha.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-28",
+      "name": "Da hora",
+      "description": "Catupiry, mussarela, calabresa e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-29",
+      "name": "Dois queijos",
+      "description": "Mussarela e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-30",
+      "name": "Especial",
+      "description": "Frango, ovos, milho, catupiry e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-31",
+      "name": "Firenze",
+      "description": "Atum, ovos, cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-32",
+      "name": "Frango caipira",
+      "description": "Frango, milho e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-33",
+      "name": "Frango com catupiry",
+      "description": "Frango desfiado coberto com catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-34",
+      "name": "Frango com queijo",
+      "description": "Frango com queijo.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-35",
+      "name": "Francesa",
+      "description": "Mussarela, presunto, milho, bacon e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-36",
+      "name": "Florença",
+      "description": "Mussarela, presunto, atum, ovos e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-37",
+      "name": "Gostosa",
+      "description": "Frango, ovos, milho, cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-38",
+      "name": "Italiana",
+      "description": "Salame tipo italiano, bacon, cebola e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-39",
+      "name": "Lombo com catupiry",
+      "description": "Lombo defumado coberto com catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-40",
+      "name": "Lombo com mussarela",
+      "description": "Lombo defumado coberto com mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-41",
+      "name": "Mexicana",
+      "description": "Calabresa, pimenta, cebola, ovos e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-42",
+      "name": "Mineira",
+      "description": "Mussarela, milho, salame italiano, presunto, cebola e parmesão ralado.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-43",
+      "name": "Moda do papa",
+      "description": "Catupiry, calabresa moída, pimenta, bacon e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-44",
+      "name": "Mussarela",
+      "description": "Mussarela especial.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-45",
+      "name": "Marguerita",
+      "description": "Mussarela, tomate, manjericão e parmesão.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-46",
+      "name": "Napolitana",
+      "description": "Mussarela, parmesão ralado e rodelas de tomate.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-47",
+      "name": "Nordestina",
+      "description": "Carne seca, milho, ovos, bacon, mussarela e catupiry.",
+      "premiumExtra": 4000,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-48",
+      "name": "Paulista",
+      "description": "Mussarela, calabresa, rodelas de tomate e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-49",
+      "name": "Oba oba",
+      "description": "Frango, bacon e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-50",
+      "name": "Peito de peru",
+      "description": "Peito de peru com catupiry ou mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-51",
+      "name": "Peruana",
+      "description": "Atum, milho, cebola, ovos e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-52",
+      "name": "Pepperoni",
+      "description": "Mussarela e salame tipo italiano.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-53",
+      "name": "Portuguesa",
+      "description": "Mussarela, presunto, calabresa, ovos e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-54",
+      "name": "Quatro queijos",
+      "description": "Mussarela, catupiry, provolone e parmesão.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-55",
+      "name": "Q. delícia",
+      "description": "Frango, milho, cheddar e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-56",
+      "name": "Santista",
+      "description": "Frango desfiado, calabresa moída e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-57",
+      "name": "Romana",
+      "description": "Atum, mussarela, tomate e parmesão ralado.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-58",
+      "name": "Sergipana",
+      "description": "Lombo canadense, catupiry e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-59",
+      "name": "Salame com mussarela",
+      "description": "Salame fatiado coberto com mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-60",
+      "name": "Sueca",
+      "description": "Mussarela, catupiry, bacon e cebola.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-61",
+      "name": "Toscana",
+      "description": "Calabresa moída coberta com mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-62",
+      "name": "Três queijos",
+      "description": "Mussarela, provolone e catupiry.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "salgada-63",
+      "name": "Veneza",
+      "description": "Frango, bacon, milho verde e mussarela.",
+      "premiumExtra": 0,
+      "category": "Salgadas",
+      "active": true
+    },
+    {
+      "id": "doce-1",
+      "name": "Chocolate",
+      "description": "Chocolate, granulado e confeitos de chocolate.",
+      "premiumExtra": 0,
+      "category": "Doces",
+      "active": true
+    },
+    {
+      "id": "doce-2",
+      "name": "Romeu e Julieta",
+      "description": "Goiabada, mussarela e leite condensado.",
+      "premiumExtra": 0,
+      "category": "Doces",
+      "active": true
+    },
+    {
+      "id": "doce-3",
+      "name": "Banana",
+      "description": "Banana, leite condensado, canela e mussarela.",
+      "premiumExtra": 0,
+      "category": "Doces",
+      "active": true
+    },
+    {
+      "id": "doce-4",
+      "name": "Nutella",
+      "description": "Nutella e confeitos de chocolate.",
+      "premiumExtra": 0,
+      "category": "Doces",
+      "active": true
+    }
+  ],
+  "sizes": [
+    {
+      "id": "pequena",
+      "name": "Pequena",
+      "price": 5000,
+      "slices": 6,
+      "maxFlavors": 2,
+      "active": true
+    },
+    {
+      "id": "media",
+      "name": "Média",
+      "price": 5700,
+      "slices": 8,
+      "maxFlavors": 2,
+      "active": true
+    },
+    {
+      "id": "grande",
+      "name": "Grande",
+      "price": 6500,
+      "slices": 10,
+      "maxFlavors": 3,
+      "active": true
+    }
+  ],
+  "borders": [
+    {
+      "id": "borda-0",
+      "name": "Queijo",
+      "price": null,
+      "active": false
+    },
+    {
+      "id": "borda-1",
+      "name": "Catupiry",
+      "price": null,
+      "active": false
+    },
+    {
+      "id": "borda-2",
+      "name": "Calabresa",
+      "price": null,
+      "active": false
+    },
+    {
+      "id": "borda-3",
+      "name": "Cheddar",
+      "price": null,
+      "active": false
+    },
+    {
+      "id": "borda-4",
+      "name": "Nutella",
+      "price": null,
+      "active": false
+    }
+  ],
+  "products": [
+    {
+      "id": "bebida-0",
+      "name": "Refrigerantes em lata",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-1",
+      "name": "Coca-Cola 1 litro",
+      "price": 1200,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-2",
+      "name": "Guaraná 1 litro",
+      "price": 1000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-3",
+      "name": "Skol 300 ml",
+      "price": 500,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-4",
+      "name": "Original 300 ml",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-5",
+      "name": "Heineken 330 ml",
+      "price": 1000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-6",
+      "name": "Budweiser 330 ml",
+      "price": 1000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-7",
+      "name": "Império Ultra 275 ml",
+      "price": 1000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-8",
+      "name": "Cerveja zero álcool",
+      "price": 1000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-9",
+      "name": "H2O 500 ml",
+      "price": 700,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "bebida-10",
+      "name": "Vinho Pérgola 1 litro",
+      "price": 3000,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "fruta-11",
+      "name": "Laranja · jarra 800 ml",
+      "price": 1200,
+      "category": "Sucos da fruta",
+      "active": true
+    },
+    {
+      "id": "fruta-12",
+      "name": "Laranja · copo 400 ml",
+      "price": 700,
+      "category": "Sucos da fruta",
+      "active": true
+    },
+    {
+      "id": "fruta-13",
+      "name": "Morango · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos da fruta",
+      "active": true
+    },
+    {
+      "id": "fruta-14",
+      "name": "Morango · copo 400 ml",
+      "price": 1000,
+      "category": "Sucos da fruta",
+      "active": true
+    },
+    {
+      "id": "polpa-15",
+      "name": "Abacaxi com hortelã com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-16",
+      "name": "Abacaxi com hortelã com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-17",
+      "name": "Abacaxi com hortelã com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-18",
+      "name": "Abacaxi com hortelã com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-19",
+      "name": "Acerola com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-20",
+      "name": "Acerola com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-21",
+      "name": "Acerola com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-22",
+      "name": "Acerola com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-23",
+      "name": "Ameixa com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-24",
+      "name": "Ameixa com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-25",
+      "name": "Ameixa com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-26",
+      "name": "Ameixa com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-27",
+      "name": "Cacau com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-28",
+      "name": "Cacau com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-29",
+      "name": "Cacau com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-30",
+      "name": "Cacau com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-31",
+      "name": "Cajá com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-32",
+      "name": "Cajá com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-33",
+      "name": "Cajá com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-34",
+      "name": "Cajá com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-35",
+      "name": "Cupuaçu com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-36",
+      "name": "Cupuaçu com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-37",
+      "name": "Cupuaçu com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-38",
+      "name": "Cupuaçu com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-39",
+      "name": "Goiaba com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-40",
+      "name": "Goiaba com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-41",
+      "name": "Goiaba com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-42",
+      "name": "Goiaba com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-43",
+      "name": "Graviola com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-44",
+      "name": "Graviola com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-45",
+      "name": "Graviola com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-46",
+      "name": "Graviola com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-47",
+      "name": "Mangaba com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-48",
+      "name": "Mangaba com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-49",
+      "name": "Mangaba com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-50",
+      "name": "Mangaba com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-51",
+      "name": "Maracujá com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-52",
+      "name": "Maracujá com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-53",
+      "name": "Maracujá com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-54",
+      "name": "Maracujá com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-55",
+      "name": "Umbu com água · copo 400 ml",
+      "price": 700,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-56",
+      "name": "Umbu com água · jarra 800 ml",
+      "price": 1400,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-57",
+      "name": "Umbu com leite · copo 400 ml",
+      "price": 800,
+      "category": "Sucos de polpa",
+      "active": true
+    },
+    {
+      "id": "polpa-58",
+      "name": "Umbu com leite · jarra 800 ml",
+      "price": 1500,
+      "category": "Sucos de polpa",
+      "active": true
+    }
+  ]
+}

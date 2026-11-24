@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+outputs/
+coverage/
+data/
+*.sqlite*
+*.db*
+.env*
+!.env.example
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+*.log
