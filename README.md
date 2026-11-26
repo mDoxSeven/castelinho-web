@@ -1,5 +1,13 @@
 # Castelinho Web
 
+## Relatórios detalhados — versão 0.4.0
+
+O painel de Relatórios inclui pizzas por tamanho, bebidas e produtos por categoria, sabores por tamanho com contagem proporcional de meio a meio, vendas por pagamento e canal, histórico diário e ranking de bairros. Há exportação de pedidos, CSV detalhado e uma página para imprimir ou salvar em PDF. Os valores consideram pedidos pagos e não cancelados, no período de criação do pedido em horário de Brasília.
+
+Os relatórios usam as vendas do próprio site. A sincronização com o PDV instalado ainda não está implementada; custos de estoque, despesas e equipe do PDV não são importados e não devem ser interpretados como lucro do site.
+
+Para apresentar uma compilação isolada em `.next-admin-reports`, use `APRESENTAR-RELATORIOS.cmd`. Para gerá-la no Windows, defina `CASTELINHO_DIST_DIR=.next-admin-reports` e execute `npm run build`. Esse modo usa a mesma base separada de apresentação e as mesmas contas da equipe da apresentação. O primeiro acesso deve ser preparado explicitamente pelo responsável, conforme as instruções abaixo.
+
 Site da Pizzaria Castelinho com pedidos, conta de clientes e painel administrativo. Projeto independente em Next.js, Node.js e SQLite, executado no seu computador ou em um servidor Node.
 
 ## Começar no Windows
@@ -79,7 +87,9 @@ O acesso público só deve ser liberado depois de configurar o administrador, os
 
 Com o build pronto e o Cloudflare Tunnel instalado, dê dois cliques em `APRESENTAR.cmd`, ou execute `npm run present`. O iniciador abre uma base separada, sobe o site e mostra os links públicos do cardápio e do painel. Mantenha a janela aberta e o computador conectado. Use Ctrl+C para encerrar. Nenhum administrador, cliente ou pedido é criado automaticamente.
 
-Se um dos processos encerrar, o iniciador tenta restabelecer a apresentação. Um novo túnel pode gerar outro endereço; confira o link exibido na janela ou os atalhos `outputs/ABRIR-SITE.url` e `outputs/ABRIR-ADMIN.url`. Esse modo não substitui uma hospedagem permanente. Ao executar pelo próprio Windows, a apresentação não depende da continuidade de uma sessão de ferramentas.
+Se o Cloudflare falhar por DNS, permissão de rede ou instalação ausente, o iniciador informa a causa e mantém o site em modo local, com `APP_URL` configurado para o endereço local. Não repete a mesma tentativa de túnel nem mantém um link público antigo nos atalhos. Para abrir sem tentar o túnel, execute `npm run present:local` ou dê dois cliques em `APRESENTAR-LOCAL.cmd`.
+
+Se a porta 3035 estiver ocupada, o iniciador escolhe uma porta livre entre 3036 e 3045, sem encerrar o outro site. Os atalhos `outputs/ABRIR-SITE.url`, `outputs/ABRIR-ADMIN.url` e `outputs/ABRIR-LOCAL.url` apontam para a apresentação atual. Um link público só é marcado como verificado depois que responde por HTTP. Uma falha posterior do servidor ou de um túnel já criado permite até três tentativas de restabelecimento. Ao executar pelo próprio Windows, mantenha a janela aberta; a apresentação não depende da continuidade de uma sessão de ferramentas. Esse modo não substitui uma hospedagem permanente.
 
 ## Verificação
 

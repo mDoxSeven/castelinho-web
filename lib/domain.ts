@@ -38,7 +38,7 @@ export const cartItemSchema=z.discriminatedUnion('kind',[
   z.object({kind:z.literal('product'),productId:z.string().max(80),quantity:z.number().int().min(1).max(20)})
 ]);
 export type CartItem=z.infer<typeof cartItemSchema>;
-export type PricedItem={name:string;details:string;quantity:number;unitPrice:number;total:number};
+export type PricedItem={name:string;details:string;quantity:number;unitPrice:number;total:number;kind?:'pizza'|'product';sizeId?:string;sizeName?:string;flavors?:{id:string;name:string;fraction:number}[];productId?:string;category?:string};
 export function priceCart(items:CartItem[],catalog:Catalog):{items:PricedItem[];subtotal:number}{
   if(!items.length||items.length>40)throw new Error('Sua sacola deve ter de 1 a 40 itens.');
   let count=0;
@@ -47,7 +47,7 @@ export function priceCart(items:CartItem[],catalog:Catalog):{items:PricedItem[];
     if(item.kind==='product'){
       const product=catalog.products.find(p=>p.id===item.productId&&p.active);
       if(!product)throw new Error('Uma bebida ficou indisponível. Atualize o cardápio.');
-      return {name:product.name,details:product.category,quantity:item.quantity,unitPrice:product.price,total:product.price*item.quantity};
+      return {kind:'product' as const,productId:product.id,category:product.category,name:product.name,details:product.category,quantity:item.quantity,unitPrice:product.price,total:product.price*item.quantity};
     }
     const size=catalog.sizes.find(s=>s.id===item.sizeId&&s.active);
     if(!size||!item.flavorIds.length||item.flavorIds.length>size.maxFlavors||new Set(item.flavorIds).size!==item.flavorIds.length)throw new Error('Confira o tamanho e a quantidade de sabores.');
@@ -57,7 +57,7 @@ export function priceCart(items:CartItem[],catalog:Catalog):{items:PricedItem[];
     if(item.borderId&&!border)throw new Error('Essa borda ainda não está disponível.');
     const extra=Math.round(flavors.reduce((total,f)=>total+f!.premiumExtra,0)/flavors.length);
     const unitPrice=size.price+extra+(border?.price??0);
-    return {name:`Pizza ${size.name}`,details:flavors.map(f=>f!.name).join(' / ')+(border?` · Borda ${border.name}`:''),quantity:item.quantity,unitPrice,total:unitPrice*item.quantity};
+    return {kind:'pizza' as const,sizeId:size.id,sizeName:size.name,flavors:flavors.map(f=>({id:f!.id,name:f!.name,fraction:1/flavors.length})),name:`Pizza ${size.name}`,details:flavors.map(f=>f!.name).join(' / ')+(border?` · Borda ${border.name}`:''),quantity:item.quantity,unitPrice,total:unitPrice*item.quantity};
   });
   if(count>60)throw new Error('Para pedidos acima de 60 unidades, fale com a pizzaria.');
   return {items:priced,subtotal:priced.reduce((sum,item)=>sum+item.total,0)};

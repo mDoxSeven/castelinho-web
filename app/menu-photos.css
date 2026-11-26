@@ -1,0 +1,60 @@
+/* Recipe-specific images are added in small, independently saved batches. */
+.pizza-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.pizza-menu-grid .menu-card{display:flex;flex-direction:row;overflow:hidden;border-radius:12px;background:#fff;box-shadow:none}
+.pizza-menu-grid .menu-card:hover{border-color:#93ad93;box-shadow:none;transform:none}
+.flavor-visual{position:relative;width:100%;aspect-ratio:1.35;background:#093d25;overflow:hidden;flex-shrink:0;display:grid;place-items:center}
+.flavor-visual img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .25s ease}
+.pizza-menu-grid .flavor-visual{width:72px;align-self:stretch;aspect-ratio:auto;background:#f0f4e9}
+.pizza-menu-grid .flavor-visual img{position:absolute;width:calc(100% - 12px);height:auto;aspect-ratio:1;left:6px;top:50%;transform:translateY(-50%);border-radius:50%;object-fit:contain;transition:none}
+.pizza-menu-grid .flavor-visual>.food-icon{--icon-size:38px!important}
+.pizza-menu-grid .flavor-image-credit{display:none}
+.menu-image-note{font-size:.8125rem;color:#738267;margin:15px 0 0}
+.flavor-visual.placeholder{background:radial-gradient(ellipse at center,#e8efdf,#f4f7ef);color:#7c9569}
+.flavor-visual.placeholder .food-icon{opacity:.75}
+.flavor-image-credit{position:absolute;bottom:12px;right:12px;background:#032719c9;color:#fff;padding:5px 9px;border-radius:5px;font-size:.75rem;line-height:1.3;backdrop-filter:blur(4px)}
+.pizza-menu-grid .menu-card-body{display:flex;min-width:0;flex:1;flex-direction:column;padding:20px 17px}
+.pizza-menu-grid .menu-card h3{font-size:1.15rem;line-height:1.2;margin-bottom:10px}
+.pizza-menu-grid .menu-card p{font-size:1rem;line-height:1.5;min-height:0;flex:1;margin-bottom:22px}
+.pizza-menu-grid .card-topline{margin-bottom:12px;gap:8px}
+.pizza-menu-grid .card-bottom{margin-top:auto}
+.pizza-menu-grid .add-button{width:44px;height:44px;border-radius:12px}
+.beverage-filter{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 30px}
+.beverage-filter button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:10px 15px;min-height:44px;border:1px solid #dce4d6;background:#fff;border-radius:24px;color:#4b5c44;font-size:.9375rem;font-weight:550;transition:background .15s,border-color .15s}
+.beverage-filter button:hover{background:#f0f5eb;border-color:#9cb48e}
+.beverage-filter button.active{background:#28613b;border-color:#28613b;color:#fff}
+.beverage-filter button span{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:20px;background:#eaf0e4;font-size:.8125rem;color:#415a35}
+.beverage-filter button.active span{background:#ffffff24;color:#fff}
+.beverage-sections{display:grid;gap:36px}
+.beverage-heading{display:flex;align-items:center;gap:13px;margin-bottom:17px}
+.beverage-heading-icon{width:49px;height:49px;border-radius:14px;background:#edf3e7;color:#28613b;display:grid;place-items:center}
+.beverage-heading h3{font-size:1.45rem;letter-spacing:-.4px;margin:0 0 3px;font-weight:650}
+.beverage-heading p{font-size:.875rem;line-height:1.4;color:#687361;margin:0}
+.beverage-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.beverage-grid .drink-card{border-radius:14px;padding:19px;min-width:0;gap:13px;align-items:center}
+.drink-card-body{flex:1;min-width:0}
+.drink-card h4{font-size:1.0625rem;font-weight:600;line-height:1.35;margin:0 0 5px;overflow-wrap:anywhere}
+.drink-card-body span{display:block;margin-bottom:9px}
+.drink-card-body strong{display:block}
+.beverage-grid .drink-icon{width:55px;height:70px;flex-shrink:0;border-radius:12px;background:#eff4e9}
+.beverage-grid .add-button{flex-shrink:0;width:40px;height:40px;border-radius:10px}
+.beverage-grid .juice-card{display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:21px}
+.juice-card-heading{display:flex;align-items:center;gap:13px}
+.juice-card-heading>div:last-child{min-width:0;flex:1}
+.juice-card-heading h4{font-size:1.125rem;margin-bottom:4px}
+.juice-card-heading .drink-icon{width:45px;height:52px}
+.juice-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.juice-options label{min-width:0;gap:7px;font-weight:500}
+.juice-options label>span{font-size:.875rem;color:#58674f}
+.juice-options select{min-width:0;min-height:44px;font-size:.9375rem;font-weight:500;border-radius:9px;padding:10px 30px 10px 10px;border-color:#dce4d6;background-position:right 10px center}
+.juice-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;border-top:1px solid #e9eee4;padding-top:16px}
+.juice-card-bottom>div{min-width:0}
+.juice-card-bottom small{display:block;font-size:.8125rem;line-height:1.4;color:#687361;margin-bottom:4px}
+.juice-card-bottom strong{font-size:1.25rem;white-space:nowrap}
+.juice-add{background:#28613b;color:#fff;border-radius:10px;font-size:.9375rem;padding:11px 13px;min-height:44px}
+.juice-add:hover{background:#1d4f2e}
+.flavor-options .flavor-visual.compact{width:64px;height:64px;aspect-ratio:1;border-radius:10px;flex-shrink:0}
+.flavor-options label>div:last-child{min-width:0;flex:1}
+@media(max-width:1100px){.beverage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pizza-menu-grid{gap:18px}.pizza-menu-grid .menu-card-body{padding:20px 17px}}
+@media(max-width:800px){.pizza-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.beverage-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.pizza-menu-grid{gap:17px;grid-template-columns:1fr}.pizza-menu-grid .menu-card{border-radius:14px}.flavor-visual{aspect-ratio:1.5}.pizza-menu-grid .menu-card-body{padding:20px 17px}.pizza-menu-grid .menu-card h3{font-size:1.2rem}.beverage-filter{gap:8px;margin-bottom:26px}.beverage-filter button{padding:9px 12px;font-size:.875rem}.beverage-sections{gap:29px}.beverage-heading h3{font-size:1.3rem}.flavor-options .flavor-visual.compact{width:48px;height:48px}.beverage-grid .drink-card{padding:17px}.category-tabs button{flex:1;justify-content:center;white-space:nowrap}.category-tabs{margin-left:0;margin-right:0;padding-left:0;padding-right:0;width:100%;max-width:100%;flex-wrap:wrap;overflow:visible}}
+@media(prefers-reduced-motion:reduce){.flavor-visual img,.pizza-menu-grid .menu-card{transition:none}.pizza-menu-grid .menu-card:hover{transform:none}}

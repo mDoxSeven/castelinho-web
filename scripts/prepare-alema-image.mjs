@@ -1,0 +1,16 @@
+import sharp from 'sharp';
+import {readFile,writeFile} from 'node:fs/promises';
+const source='assets/pizza-sources/alema-001.png';
+await sharp(source).resize(640,640).webp({quality:86}).toFile('public/pizzas/alema.webp');
+const menu=JSON.parse(await readFile('lib/menu.json','utf8'));
+const flavor=menu.flavors.find(flavor=>flavor.id==='salgada-4');
+const images=JSON.parse(await readFile('lib/flavor-images.json','utf8')).filter(image=>image.id!==flavor.id);
+images.push({id:flavor.id,name:flavor.name,description:flavor.description,category:flavor.category,src:'/pizzas/alema.webp',alt:'Pizza Alemã de mussarela, bacon e cebola'});
+await writeFile('lib/flavor-images.json',JSON.stringify(images,null,2)+'\n');
+const progress=JSON.parse(await readFile('assets/pizza-sources/progress.json','utf8'));
+progress.completedBatches=[...new Set([...progress.completedBatches,'alema-001'])];
+progress.sources=[...new Set([...progress.sources,source])];
+progress.completed=images.map(({id,name,src})=>({id,name,src}));
+progress.pending=menu.flavors.filter(flavor=>!images.some(image=>image.id===flavor.id)).map(({id,name,description})=>({id,name,description}));
+await writeFile('assets/pizza-sources/progress.json',JSON.stringify(progress,null,2)+'\n');
+console.log('Imagem da Alemã integrada; 8 sabores concluídos.');

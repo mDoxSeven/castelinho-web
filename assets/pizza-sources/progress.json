@@ -1,0 +1,359 @@
+{
+  "completedBatches": [
+    "desserts-001",
+    "savories-001",
+    "alema-001"
+  ],
+  "sources": [
+    "assets/pizza-sources/desserts-001.png",
+    "assets/pizza-sources/savories-001.png",
+    "assets/pizza-sources/alema-001.png"
+  ],
+  "completed": [
+    {
+      "id": "doce-1",
+      "name": "Chocolate",
+      "src": "/pizzas/chocolate.webp"
+    },
+    {
+      "id": "doce-2",
+      "name": "Romeu e Julieta",
+      "src": "/pizzas/romeu-e-julieta.webp"
+    },
+    {
+      "id": "doce-3",
+      "name": "Banana",
+      "src": "/pizzas/banana.webp"
+    },
+    {
+      "id": "doce-4",
+      "name": "Nutella",
+      "src": "/pizzas/nutella.webp"
+    },
+    {
+      "id": "salgada-1",
+      "name": "Costela supreme",
+      "src": "/pizzas/costela-supreme.webp"
+    },
+    {
+      "id": "salgada-2",
+      "name": "Argentina",
+      "src": "/pizzas/argentina.webp"
+    },
+    {
+      "id": "salgada-3",
+      "name": "Americana",
+      "src": "/pizzas/americana.webp"
+    },
+    {
+      "id": "salgada-4",
+      "name": "Alemã",
+      "src": "/pizzas/alema.webp"
+    }
+  ],
+  "rejected": [
+    {
+      "id": "salgada-4",
+      "source": "assets/pizza-sources/savories-001.png",
+      "tile": 3,
+      "reason": "A corn kernel appears in the image, but corn is not in the Alemã recipe."
+    }
+  ],
+  "pending": [
+    {
+      "id": "salgada-5",
+      "name": "Atum",
+      "description": "Atum e cebola fatiada."
+    },
+    {
+      "id": "salgada-6",
+      "name": "Atum II",
+      "description": "Atum com cebola e mussarela."
+    },
+    {
+      "id": "salgada-7",
+      "name": "Atum com mussarela",
+      "description": "Atum e mussarela."
+    },
+    {
+      "id": "salgada-8",
+      "name": "À moda do chefe",
+      "description": "Presunto, ovos, cebola, catupiry e bacon."
+    },
+    {
+      "id": "salgada-9",
+      "name": "À moda da casa",
+      "description": "Frango, calabresa moída, cebola, tomate e mussarela."
+    },
+    {
+      "id": "salgada-10",
+      "name": "Baiana",
+      "description": "Calabresa moída, parmesão ralado, ovos, tomate, cebola e pimenta."
+    },
+    {
+      "id": "salgada-11",
+      "name": "Bacon",
+      "description": "Bacon fatiado coberto com mussarela."
+    },
+    {
+      "id": "salgada-12",
+      "name": "Bacon com catupiry",
+      "description": "Catupiry, bacon e parmesão ralado."
+    },
+    {
+      "id": "salgada-13",
+      "name": "Bauru",
+      "description": "Mussarela, presunto e tomate."
+    },
+    {
+      "id": "salgada-14",
+      "name": "Barcelona",
+      "description": "Lombo, milho, cebola e catupiry."
+    },
+    {
+      "id": "salgada-15",
+      "name": "Brasileira",
+      "description": "Atum, ovos, cebola, catupiry e mussarela."
+    },
+    {
+      "id": "salgada-16",
+      "name": "Carmela",
+      "description": "Presunto, milho, catupiry e mussarela."
+    },
+    {
+      "id": "salgada-17",
+      "name": "Canadá",
+      "description": "Lombo canadense, cebola, bacon e mussarela."
+    },
+    {
+      "id": "salgada-18",
+      "name": "Calabresa com catupiry",
+      "description": "Calabresa fatiada, parmesão e catupiry."
+    },
+    {
+      "id": "salgada-19",
+      "name": "Calabresa com mussarela",
+      "description": "Calabresa fatiada coberta com mussarela."
+    },
+    {
+      "id": "salgada-20",
+      "name": "Calamussa",
+      "description": "Calabresa fatiada, mussarela e rodelas de tomate."
+    },
+    {
+      "id": "salgada-21",
+      "name": "Calabresa",
+      "description": "Calabresa fatiada e cebola."
+    },
+    {
+      "id": "salgada-22",
+      "name": "Calabresa II",
+      "description": "Calabresa com mussarela e cebola."
+    },
+    {
+      "id": "salgada-23",
+      "name": "Carne seca",
+      "description": "Carne seca, cebola e mussarela."
+    },
+    {
+      "id": "salgada-24",
+      "name": "Carioca",
+      "description": "Calabresa, milho verde e catupiry."
+    },
+    {
+      "id": "salgada-25",
+      "name": "Castelinho",
+      "description": "Mussarela, calabresa, ovos, milho, cebola e catupiry."
+    },
+    {
+      "id": "salgada-26",
+      "name": "Camarão",
+      "description": "Camarão, cebola e mussarela."
+    },
+    {
+      "id": "salgada-27",
+      "name": "Crocante",
+      "description": "Mussarela e batata palha."
+    },
+    {
+      "id": "salgada-28",
+      "name": "Da hora",
+      "description": "Catupiry, mussarela, calabresa e cebola."
+    },
+    {
+      "id": "salgada-29",
+      "name": "Dois queijos",
+      "description": "Mussarela e catupiry."
+    },
+    {
+      "id": "salgada-30",
+      "name": "Especial",
+      "description": "Frango, ovos, milho, catupiry e mussarela."
+    },
+    {
+      "id": "salgada-31",
+      "name": "Firenze",
+      "description": "Atum, ovos, cebola e mussarela."
+    },
+    {
+      "id": "salgada-32",
+      "name": "Frango caipira",
+      "description": "Frango, milho e mussarela."
+    },
+    {
+      "id": "salgada-33",
+      "name": "Frango com catupiry",
+      "description": "Frango desfiado coberto com catupiry."
+    },
+    {
+      "id": "salgada-34",
+      "name": "Frango com queijo",
+      "description": "Frango com queijo."
+    },
+    {
+      "id": "salgada-35",
+      "name": "Francesa",
+      "description": "Mussarela, presunto, milho, bacon e cebola."
+    },
+    {
+      "id": "salgada-36",
+      "name": "Florença",
+      "description": "Mussarela, presunto, atum, ovos e catupiry."
+    },
+    {
+      "id": "salgada-37",
+      "name": "Gostosa",
+      "description": "Frango, ovos, milho, cebola e mussarela."
+    },
+    {
+      "id": "salgada-38",
+      "name": "Italiana",
+      "description": "Salame tipo italiano, bacon, cebola e mussarela."
+    },
+    {
+      "id": "salgada-39",
+      "name": "Lombo com catupiry",
+      "description": "Lombo defumado coberto com catupiry."
+    },
+    {
+      "id": "salgada-40",
+      "name": "Lombo com mussarela",
+      "description": "Lombo defumado coberto com mussarela."
+    },
+    {
+      "id": "salgada-41",
+      "name": "Mexicana",
+      "description": "Calabresa, pimenta, cebola, ovos e mussarela."
+    },
+    {
+      "id": "salgada-42",
+      "name": "Mineira",
+      "description": "Mussarela, milho, salame italiano, presunto, cebola e parmesão ralado."
+    },
+    {
+      "id": "salgada-43",
+      "name": "Moda do papa",
+      "description": "Catupiry, calabresa moída, pimenta, bacon e cebola."
+    },
+    {
+      "id": "salgada-44",
+      "name": "Mussarela",
+      "description": "Mussarela especial."
+    },
+    {
+      "id": "salgada-45",
+      "name": "Marguerita",
+      "description": "Mussarela, tomate, manjericão e parmesão."
+    },
+    {
+      "id": "salgada-46",
+      "name": "Napolitana",
+      "description": "Mussarela, parmesão ralado e rodelas de tomate."
+    },
+    {
+      "id": "salgada-47",
+      "name": "Nordestina",
+      "description": "Carne seca, milho, ovos, bacon, mussarela e catupiry."
+    },
+    {
+      "id": "salgada-48",
+      "name": "Paulista",
+      "description": "Mussarela, calabresa, rodelas de tomate e cebola."
+    },
+    {
+      "id": "salgada-49",
+      "name": "Oba oba",
+      "description": "Frango, bacon e mussarela."
+    },
+    {
+      "id": "salgada-50",
+      "name": "Peito de peru",
+      "description": "Peito de peru com catupiry ou mussarela."
+    },
+    {
+      "id": "salgada-51",
+      "name": "Peruana",
+      "description": "Atum, milho, cebola, ovos e mussarela."
+    },
+    {
+      "id": "salgada-52",
+      "name": "Pepperoni",
+      "description": "Mussarela e salame tipo italiano."
+    },
+    {
+      "id": "salgada-53",
+      "name": "Portuguesa",
+      "description": "Mussarela, presunto, calabresa, ovos e cebola."
+    },
+    {
+      "id": "salgada-54",
+      "name": "Quatro queijos",
+      "description": "Mussarela, catupiry, provolone e parmesão."
+    },
+    {
+      "id": "salgada-55",
+      "name": "Q. delícia",
+      "description": "Frango, milho, cheddar e mussarela."
+    },
+    {
+      "id": "salgada-56",
+      "name": "Santista",
+      "description": "Frango desfiado, calabresa moída e mussarela."
+    },
+    {
+      "id": "salgada-57",
+      "name": "Romana",
+      "description": "Atum, mussarela, tomate e parmesão ralado."
+    },
+    {
+      "id": "salgada-58",
+      "name": "Sergipana",
+      "description": "Lombo canadense, catupiry e mussarela."
+    },
+    {
+      "id": "salgada-59",
+      "name": "Salame com mussarela",
+      "description": "Salame fatiado coberto com mussarela."
+    },
+    {
+      "id": "salgada-60",
+      "name": "Sueca",
+      "description": "Mussarela, catupiry, bacon e cebola."
+    },
+    {
+      "id": "salgada-61",
+      "name": "Toscana",
+      "description": "Calabresa moída coberta com mussarela."
+    },
+    {
+      "id": "salgada-62",
+      "name": "Três queijos",
+      "description": "Mussarela, provolone e catupiry."
+    },
+    {
+      "id": "salgada-63",
+      "name": "Veneza",
+      "description": "Frango, bacon, milho verde e mussarela."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "doce-1",
+    "name": "Chocolate",
+    "description": "Chocolate, granulado e confeitos de chocolate.",
+    "category": "Doces",
+    "src": "/pizzas/chocolate.webp",
+    "alt": "Pizza de chocolate com granulado e confeitos de chocolate"
+  },
+  {
+    "id": "doce-2",
+    "name": "Romeu e Julieta",
+    "description": "Goiabada, mussarela e leite condensado.",
+    "category": "Doces",
+    "src": "/pizzas/romeu-e-julieta.webp",
+    "alt": "Pizza de goiabada e mussarela com leite condensado"
+  },
+  {
+    "id": "doce-3",
+    "name": "Banana",
+    "description": "Banana, leite condensado, canela e mussarela.",
+    "category": "Doces",
+    "src": "/pizzas/banana.webp",
+    "alt": "Pizza de banana, mussarela, canela e leite condensado"
+  },
+  {
+    "id": "doce-4",
+    "name": "Nutella",
+    "description": "Nutella e confeitos de chocolate.",
+    "category": "Doces",
+    "src": "/pizzas/nutella.webp",
+    "alt": "Pizza de Nutella com confeitos de chocolate"
+  },
+  {
+    "id": "salgada-1",
+    "name": "Costela supreme",
+    "description": "Costela bovina, mussarela e barbecue.",
+    "category": "Salgadas",
+    "src": "/pizzas/costela-supreme.webp",
+    "alt": "Pizza Costela supreme: Costela bovina, mussarela e barbecue."
+  },
+  {
+    "id": "salgada-2",
+    "name": "Argentina",
+    "description": "Presunto, ovos, milho, bacon, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/argentina.webp",
+    "alt": "Pizza Argentina: Presunto, ovos, milho, bacon, cebola e mussarela."
+  },
+  {
+    "id": "salgada-3",
+    "name": "Americana",
+    "description": "Presunto, bacon, ovos, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/americana.webp",
+    "alt": "Pizza Americana: Presunto, bacon, ovos, cebola e mussarela."
+  },
+  {
+    "id": "salgada-4",
+    "name": "Alemã",
+    "description": "Mussarela, bacon e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/alema.webp",
+    "alt": "Pizza Alemã de mussarela, bacon e cebola"
+  }
+]

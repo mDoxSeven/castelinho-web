@@ -7,6 +7,7 @@ import { database,getSettings,getCatalog,setConfig,adminUser,pixAvailable,digest
 import {currentCustomer,requireCustomer,customerAccount,googleAvailable,recoveryAvailable} from '@/lib/customer-auth';
 import {listAddresses,findAddress,saveAddress,deleteAddress,updateProfile,findCustomer,customerView} from '@/lib/customer-repository';
 import {customerProfileSchema,formatAddress,normalizeNeighborhood} from '@/lib/customer-domain';
+import {aggregateItemSales,type ItemSaleRow} from '@/lib/report-items';
 
 export const dynamic='force-dynamic';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
@@ -98,7 +99,7 @@ async function webhook(request:Request){
 function dateRange(url:URL){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const from=url.searchParams.get('from')??today;const to=url.searchParams.get('to')??today;
-  const valid=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00-03:00'));
+  const valid=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
   if(!valid(from)||!valid(to)||from>to||Date.parse(to)-Date.parse(from)>366*86400000)throw new HttpError(400,'Escolha um período válido, de até um ano.');
   return [new Date(from+'T00:00:00-03:00').toISOString(),new Date(Date.parse(to+'T00:00:00-03:00')+86400000).toISOString()];
 }
@@ -110,9 +111,18 @@ async function report(url:URL){
     db.prepare(`SELECT neighborhood name,COUNT(*) count,SUM(total) revenue FROM orders WHERE created_at>=? AND created_at<? AND ${paid} AND mode='delivery' GROUP BY neighborhood ORDER BY count DESC,revenue DESC`).bind(...range),
     db.prepare(`SELECT substr(datetime(created_at,'-3 hours'),1,10) day,SUM(total) revenue,COUNT(*) count FROM orders WHERE created_at>=? AND created_at<? AND ${paid} GROUP BY day ORDER BY day`).bind(...range),
     db.prepare(`SELECT payment_method name,COUNT(*) count,SUM(total) revenue FROM orders WHERE created_at>=? AND created_at<? AND ${paid} GROUP BY payment_method`).bind(...range),
-    db.prepare(`SELECT json_extract(j.value,'$.name') name,SUM(json_extract(j.value,'$.quantity')) quantity,SUM(json_extract(j.value,'$.total')) revenue FROM orders o,json_each(o.items) j WHERE o.created_at>=? AND o.created_at<? AND ${paid} GROUP BY name ORDER BY quantity DESC LIMIT 10`).bind(...range),
+    db.prepare(`SELECT json_extract(j.value,'$.name') name,SUM(json_extract(j.value,'$.quantity')) quantity,SUM(json_extract(j.value,'$.total')) revenue FROM orders o,json_each(o.items) j WHERE o.created_at>=? AND o.created_at<? AND ${paid} GROUP BY json_extract(j.value,'$.name') ORDER BY quantity DESC LIMIT 10`).bind(...range),
+    db.prepare(`SELECT json_extract(j.value,'$.kind') kind,json_extract(j.value,'$.sizeName') sizeName,
+      json_extract(j.value,'$.name') name,json_extract(j.value,'$.details') details,
+      json_extract(j.value,'$.category') category,json_extract(j.value,'$.flavors') flavors,
+      SUM(json_extract(j.value,'$.quantity')) quantity,SUM(json_extract(j.value,'$.total')) revenue
+      FROM orders o,json_each(o.items) j WHERE o.created_at>=? AND o.created_at<? AND ${paid}
+      GROUP BY 1,2,3,4,5,6`).bind(...range),
+    db.prepare(`SELECT mode,COUNT(*) count,SUM(total) revenue FROM orders WHERE created_at>=? AND created_at<? AND ${paid} GROUP BY mode`).bind(...range),
   ]);
-  return json({summary:result[0].results[0],neighborhoods:result[1].results,days:result[2].results,payments:result[3].results,products:result[4].results});
+  const catalog=await getCatalog();
+  return json({summary:result[0].results[0],neighborhoods:result[1].results,days:result[2].results,payments:result[3].results,products:result[4].results,
+    channels:result[6].results,itemSales:aggregateItemSales(result[5].results as ItemSaleRow[],catalog.sizes.filter(s=>s.active).map(s=>s.name))});
 }
 async function handle(request:Request,context:{params:Promise<{path:string[]}>}){
   try{

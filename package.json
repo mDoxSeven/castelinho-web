@@ -1,6 +1,6 @@
 {
   "name": "castelinho-web",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,9 +14,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "admin:setup": "node --env-file-if-exists=.env.local scripts/setup-admin.mjs",
-    "test": "node --test scripts/test-store.mjs scripts/test-staff-cli.mjs",
+    "test": "node --test scripts/test-store.mjs scripts/test-staff-cli.mjs scripts/test-menu-presentation.mjs scripts/test-quick-tunnel.mjs scripts/test-reports.mjs",
     "setup": "node --env-file-if-exists=.env.local scripts/setup.mjs",
-    "present": "node scripts/present.mjs"
+    "present": "node scripts/present.mjs",
+    "present:local": "node scripts/present.mjs --local"
   },
   "dependencies": {
     "react": "19.2.6",
