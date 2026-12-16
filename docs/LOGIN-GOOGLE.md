@@ -12,8 +12,8 @@ O código já inclui o provedor Google, mas a pizzaria precisa criar um aplicati
    ```
 
 5. Quando houver um domínio definitivo, adicione sua origem HTTPS e o retorno `https://SEU-DOMINIO/api/customer-auth/callback/google`. Configure a mesma origem em `APP_URL`.
-6. Coloque o ID e a chave secreta nas variáveis privadas `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, no arquivo `.env.local` ou no ambiente da hospedagem. Não envie esses valores ao repositório.
-7. Reinicie o servidor. O botão Google fica disponível quando as duas variáveis estão preenchidas. Teste o ciclo completo de entrada e saída com um usuário autorizado no aplicativo do Google antes de liberar aos clientes.
+6. Em **Admin → Integrações → Login com Google**, salve o ID do cliente Web e a chave secreta com sua senha administrativa. A hospedagem também aceita o par `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Nesse caso, reinicie o servidor.
+7. Teste entrada e saída com uma conta autorizada no aplicativo Google. Confira o cadastro e complete o telefone antes de pedir. A apresentação mantém esse acesso desativado.
 
 Use o mesmo hostname ao configurar e testar: `localhost` e `127.0.0.1` são origens diferentes para OAuth. Se alterar a porta, ajuste também o console e `APP_URL`.
 

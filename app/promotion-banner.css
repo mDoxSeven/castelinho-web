@@ -1,0 +1,57 @@
+.promotion-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 16px auto;
+  width: min(calc(100% - 32px), 1160px);
+  border-radius: 16px;
+  background: #8e201d;
+  color: #fff8ed;
+}
+
+.promotion-banner-image {
+  position: absolute;
+  inset: 0 0 0 52%;
+  background: linear-gradient(90deg, #8e201d, #8e201d20 65%), url('/pizza.jpg') center 52% / cover;
+  opacity: .65;
+  z-index: -1;
+}
+
+.promotion-banner-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 18px clamp(16px, 3vw, 36px);
+}
+
+.promotion-banner h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.8vw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.promotion-banner p {
+  margin: 5px 0 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.promotion-banner-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #711914;
+  background: #fff8ed;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 540px) {
+  .promotion-banner-content { align-items: flex-start; flex-direction: column; }
+  .promotion-banner-image { inset-inline-start: 65%; opacity: .35; }
+}

@@ -39,6 +39,8 @@ export const orders = sqliteTable('orders', {
   status: text('status').notNull(), paymentMethod: text('payment_method').notNull(),
   paymentStatus: text('payment_status').notNull(), providerId: text('provider_id').unique(),
   paymentData: text('payment_data'), paidAt: text('paid_at'),
+  deliveryPaymentConfirmed: integer('delivery_payment_confirmed').notNull().default(0),
+  cashTendered: integer('cash_tendered'),
   refundNeeded: integer('refund_needed').notNull().default(0),
   subtotal: integer('subtotal').notNull(), deliveryFee: integer('delivery_fee').notNull(),
   total: integer('total').notNull(), items: text('items').notNull(),
@@ -103,9 +105,15 @@ export const staffAuthVerification=sqliteTable('staff_auth_verification',{
 
 export const staffMembers=sqliteTable('staff_members',{
   userId:text('user_id').primaryKey().references(()=>staffAuthUser.id,{onDelete:'cascade'}),
-  role:text('role').notNull(),active:integer('active').notNull().default(1),
+  role:text('role').notNull(),active:integer('active').notNull().default(1),permissions:text('permissions'),
   createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
 });
+
+export const printJobs=sqliteTable('print_jobs',{
+  id:text('id').primaryKey(),orderId:integer('order_id').references(()=>orders.id,{onDelete:'set null'}),kind:text('kind').notNull(),
+  automaticKey:text('automatic_key').unique(),printer:text('printer').notNull(),width:integer('width').notNull(),
+  status:text('status').notNull().default('pending'),error:text('error').notNull().default(''),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
+},table=>[index('print_jobs_queue').on(table.status,table.createdAt)]);
 
 export const orderMessages=sqliteTable('order_messages',{
   id:integer('id').primaryKey({autoIncrement:true}),

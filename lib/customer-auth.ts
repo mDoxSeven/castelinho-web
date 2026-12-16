@@ -1,3 +1,4 @@
+import {publicHttps} from './integrations';
 import {betterAuth} from 'better-auth';
 import {drizzleAdapter} from 'better-auth/adapters/drizzle';
 import {authDatabase} from './database';
@@ -6,7 +7,10 @@ import {database,runtime,HttpError,siteOrigin} from './server';
 import {customerView,type CustomerRow} from './customer-repository';
 
 export const recoveryAvailable=()=>Boolean(runtime().RESEND_API_KEY&&runtime().CUSTOMER_EMAIL_FROM);
-export const googleAvailable=()=>Boolean(runtime().GOOGLE_CLIENT_ID&&runtime().GOOGLE_CLIENT_SECRET);
+export function googleAvailable(){
+  const env=runtime();
+  return Boolean(env.BETTER_AUTH_SECRET&&env.BETTER_AUTH_SECRET.length>=32&&env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&(publicHttps(env.PUBLIC_SITE_URL)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.PUBLIC_SITE_URL||'')));
+}
 export function authOrigin(request:Request){
   return siteOrigin(request);
 }
@@ -28,7 +32,7 @@ export function customerAuth(request:Request){
     },
     session:{expiresIn:60*60*24*14,disableSessionRefresh:true,cookieCache:{enabled:false}},
     advanced:{cookiePrefix:'castelinho_customer',useSecureCookies:origin.startsWith('https://'),defaultCookieAttributes:{httpOnly:true,sameSite:'lax'}},
-    account:{accountLinking:{enabled:false}},
+    account:{encryptOAuthTokens:true,accountLinking:{enabled:false}},
     socialProviders:googleAvailable()?{google:{clientId:env.GOOGLE_CLIENT_ID!,clientSecret:env.GOOGLE_CLIENT_SECRET!}}:{},
     logger:{disabled:true},
   });

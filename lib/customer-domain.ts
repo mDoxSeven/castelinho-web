@@ -14,7 +14,7 @@ export const addressSchema=z.object({
   reference:z.string().trim().max(200).default(''),
   neighborhood:z.string().trim().min(2,'Informe o bairro.').max(120),
   city:z.string().trim().min(2,'Informe a cidade.').max(120),
-  state:z.enum(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'],{errorMap:()=>({message:'Escolha o estado.'})}),
+  state:z.enum(['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'],{error:()=>({message:'Escolha o estado.'})}),
   postalCode:z.string().max(12).transform(value=>value.replace(/\D/g,''))
     .refine(value=>value===''||/^\d{8}$/.test(value),'O CEP deve ter 8 números.').default(''),
   zoneId:z.string().max(80).nullable().default(null),isDefault:z.boolean().default(false),

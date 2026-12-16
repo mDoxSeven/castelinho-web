@@ -1,8 +1,14 @@
+import {credentials,publicHttps} from './integrations';
 import {sqliteDatabase} from './database';
-import { defaultCatalog,defaultSettings,type Catalog,type Settings } from './domain';
+import { defaultCatalog,defaultSettings,emptyPromotion,type Catalog,type Promotion,type Settings } from './domain';
 
 export type Runtime={MP_ACCESS_TOKEN?:string;MP_WEBHOOK_SECRET?:string;PUBLIC_SITE_URL?:string;BETTER_AUTH_SECRET?:string;RESEND_API_KEY?:string;CUSTOMER_EMAIL_FROM?:string;GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string};
-export const runtime=():Runtime=>({...process.env,PUBLIC_SITE_URL:process.env.APP_URL||process.env.PUBLIC_SITE_URL});
+export const runtime=():Runtime=>{
+  const env=process.env;
+  return {PUBLIC_SITE_URL:(env.APP_URL||env.PUBLIC_SITE_URL)?.replace(/\/$/,''),BETTER_AUTH_SECRET:env.BETTER_AUTH_SECRET,RESEND_API_KEY:env.RESEND_API_KEY,CUSTOMER_EMAIL_FROM:env.CUSTOMER_EMAIL_FROM,
+    get GOOGLE_CLIENT_ID(){return credentials('google')[0]},get GOOGLE_CLIENT_SECRET(){return credentials('google')[1]},
+    get MP_ACCESS_TOKEN(){return credentials('pix')[0]},get MP_WEBHOOK_SECRET(){return credentials('pix')[1]}};
+};
 export const database=()=>sqliteDatabase();
 export function siteOrigin(request:Request){
   const configured=new URL(runtime().PUBLIC_SITE_URL||'http://localhost:3000');
@@ -18,12 +24,13 @@ export async function config<T>(key:string,fallback:T):Promise<T>{
 }
 export const getSettings=()=>config<Settings>('settings',defaultSettings);
 export const getCatalog=()=>config<Catalog>('catalog',defaultCatalog);
+export const getPromotion=()=>config<Promotion>('promotion',emptyPromotion);
 export async function setConfig(key:string,value:unknown){await database().prepare('INSERT INTO configuration(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(value)).run();}
 export async function adminUser(request:Request){
   const {currentStaff}=await import('./staff-auth');
   const staff=await currentStaff(request);return staff?.role==='admin'?staff:null;
 }
-export function pixAvailable(settings:Settings){const e=runtime();return settings.pixEnabled&&Boolean(e.MP_ACCESS_TOKEN&&e.MP_WEBHOOK_SECRET&&e.PUBLIC_SITE_URL);}
+export function pixAvailable(settings:Settings){const e=runtime();return settings.pixEnabled&&Boolean(e.MP_ACCESS_TOKEN&&e.MP_WEBHOOK_SECRET&&publicHttps(e.PUBLIC_SITE_URL));}
 export async function digest(value:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(b=>b.toString(16).padStart(2,'0')).join('');}
 export function safeEqual(a:string,b:string){if(a.length!==b.length)return false;let v=0;for(let i=0;i<a.length;i++)v|=a.charCodeAt(i)^b.charCodeAt(i);return v===0;}
 export class HttpError extends Error { constructor(public status:number,message:string){super(message);} }

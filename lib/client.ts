@@ -1,11 +1,11 @@
 'use client';
 import { useCallback,useEffect,useState } from 'react';
-import type { Catalog,Settings } from './domain';
+import type { Catalog,Promotion,Settings } from './domain';
 import type {StaffMember} from './staff-domain';
-export type Store={settings:Settings;catalog:Catalog;open:boolean;pixAvailable:boolean;admin:boolean;staff?:StaffMember|null;customer?:{name:string}|null};
+export type Store={settings:Settings;catalog:Catalog;promotion?:Promotion|null;open:boolean;pixAvailable:boolean;admin:boolean;staff?:StaffMember|null;customer?:{name:string}|null};
 export async function api<T=any>(path:string,options:RequestInit={}):Promise<T>{
   const response=await fetch('/api/'+path,{...options,headers:{'Content-Type':'application/json',...options.headers},cache:'no-store'});
-  const result:any=await response.json();if(!response.ok)throw new Error(result.error??'Não foi possível concluir.');return result as T;
+  const result:any=await response.json();if(!response.ok)throw Object.assign(new Error(result.error??'Não foi possível concluir.'),{status:response.status});return result as T;
 }
 export function useStore(){
   const [store,setStore]=useState<Store|null>(null),[error,setError]=useState('');

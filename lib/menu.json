@@ -618,48 +618,6 @@
       "active": true
     },
     {
-      "id": "bebida-3",
-      "name": "Skol 300 ml",
-      "price": 500,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
-      "id": "bebida-4",
-      "name": "Original 300 ml",
-      "price": 600,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
-      "id": "bebida-5",
-      "name": "Heineken 330 ml",
-      "price": 1000,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
-      "id": "bebida-6",
-      "name": "Budweiser 330 ml",
-      "price": 1000,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
-      "id": "bebida-7",
-      "name": "Império Ultra 275 ml",
-      "price": 1000,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
-      "id": "bebida-8",
-      "name": "Cerveja zero álcool",
-      "price": 1000,
-      "category": "Bebidas",
-      "active": true
-    },
-    {
       "id": "bebida-9",
       "name": "H2O 500 ml",
       "price": 700,

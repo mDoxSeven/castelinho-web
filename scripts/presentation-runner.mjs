@@ -56,7 +56,7 @@ async function session(){
     catch(error){console.error('Túnel indisponível: '+error.message);console.log('O site será iniciado em modo local. Nenhum link público foi criado.');await stop(tunnel);tunnel=null;tunnelRun=null;}
   }
   if(stopping)return;
-  const settings={APP_URL:url,HOST:'127.0.0.1',PORT:String(port),BETTER_AUTH_SECRET:secret,DATABASE_PATH:join(output,'presentation-data','castelinho.sqlite'),NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',TRUST_PROXY:publicUrl?'1':'0',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',RESEND_API_KEY:'',CUSTOMER_EMAIL_FROM:'',MP_ACCESS_TOKEN:'',MP_WEBHOOK_SECRET:''};
+  const settings={CASTELINHO_PREVIEW:'1',APP_URL:url,HOST:'127.0.0.1',PORT:String(port),BETTER_AUTH_SECRET:secret,DATABASE_PATH:join(output,'presentation-data','castelinho.sqlite'),NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',TRUST_PROXY:publicUrl?'1':'0',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',RESEND_API_KEY:'',CUSTOMER_EMAIL_FROM:'',MP_ACCESS_TOKEN:'',MP_WEBHOOK_SECRET:''};
   await writeFile(privateFile,JSON.stringify(settings));
   Object.assign(process.env,settings);runMigrations();
   server=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,env:{...process.env,...settings},windowsHide:true,stdio:['ignore','pipe','pipe']});

@@ -1,0 +1,48 @@
+.ov{display:grid;gap:16px;font-size:.91rem;overflow-wrap:anywhere}
+.ov-flow,.ov-grid section{padding:18px;border:1px solid #e8e3dc;border-radius:14px;background:#fff;min-width:0}
+.ov .ov-flow{background:#f5f9f5;border-color:#d9e5dc}
+.ov-top,.ov-line,.ov footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ov-top h3{font-size:1.35rem;line-height:1.2;margin:4px 0 0;color:#214d39}
+.ov-top small,.ov p{font-size:.86rem;color:#625e59;line-height:1.45;margin:4px 0 0;white-space:pre-line}
+.ov .ov-top .btn.primary{background:#186143;color:white;border:0;min-height:45px}
+.ov .ov-top .btn.primary:hover{background:#11482f}
+.ov-steps{display:flex;list-style:none;margin:20px 0 0;padding:0}
+.ov-steps li{position:relative;flex:1;text-align:center;line-height:1.25;font-size:.78rem;color:#676e69}
+.ov-steps span{display:grid;place-items:center;position:relative;width:32px;height:32px;margin:0 auto 7px;border:1px solid #d8dfda;background:white;border-radius:50%;font-size:16px;z-index:1}
+.ov-steps li:not(:last-child):after{position:absolute;content:'';top:16px;left:50%;width:100%;height:2px;background:#d8dfda}
+.ov-steps li.done:after{background:#75aa89}
+.ov-steps .done span{background:#ddede2;color:#186143;border-color:#c2dbca}
+.ov-steps [aria-current]{color:#165239;font-weight:700}
+.ov-steps [aria-current] span{background:#186143;color:#fff;border-color:#186143;box-shadow:0 0 0 4px #d9eadd}
+.ov-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.ov-grid.kitchen{grid-template-columns:1fr}
+.ov-grid>div{display:grid;min-width:0;gap:14px}
+.ov h4{display:flex;gap:9px;align-items:center;font-size:1.04rem;margin:0 0 10px}
+.ov h4 svg,.ov-destination>svg{color:#256448;flex:none;font-size:19px}
+.ov h4 small{margin-left:auto;color:#85500b;background:#fff2d7;border-radius:20px;padding:4px 10px;font-size:.75rem}
+.ov h4 small.paid{color:#185535;background:#e4f4e9}
+.ov-destination,.ov-item{display:flex;align-items:flex-start;gap:10px;padding-top:13px;margin-top:13px;border-top:1px solid #eee8e1}
+.ov-item>b{color:#226146;background:#eef6ef;border-radius:6px;padding:3px 6px}
+.ov-item>strong{margin-left:auto;white-space:nowrap}
+.ov-note{margin-top:14px;background:#fff7e6;padding:12px;border-radius:8px}
+.ov-line{margin-top:8px}
+.ov-total{font-size:1.1rem;padding-top:11px;border-top:1px dashed #dbd5cb;font-weight:700}
+.ov .print-actions{margin:0;border:0;padding:0}
+.ov .ov-line+.print-actions,.ov .ov-grid .btn,.ov .ov-grid p+.print-actions{margin-top:12px}
+.ov .operation-buttons{display:grid;grid-template-columns:1fr;gap:8px}
+.ov .operation-buttons>*{min-width:0;width:100%}
+.ov-grid .btn{width:100%;font-size:.86rem;white-space:normal;padding:11px}
+.ov footer:empty{display:none}
+.ov footer .text-button{font-size:.85rem}
+.orders-table .ov-hint{color:#246142;font-size:.78rem}
+@media(max-width:740px){
+  .ov,.ov-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .ov-flow,.ov-grid section{padding:14px}
+  .ov-top{align-items:stretch;flex-direction:column}
+  .ov-top .btn{width:100%;font-size:.9rem;white-space:normal}
+  .ov-steps{margin-top:15px}
+  .ov-steps li{font-size:.68rem}
+  .ov-steps li:not([aria-current]){font-size:0}
+  .ov-steps span{width:27px;height:27px;font-size:14px}
+  .ov-steps li:not(:last-child):after{top:13px}
+}

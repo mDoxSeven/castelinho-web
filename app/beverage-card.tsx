@@ -2,13 +2,64 @@
 import { useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 import { formatMoney } from '@/lib/domain';
-import { chooseJuiceVariant, type BeverageEntry, type JuiceVariant } from '@/lib/menu-presentation';
+import { chooseJuiceVariant, normalizeMenuText, type BeverageEntry, type JuiceVariant } from '@/lib/menu-presentation';
 import { DrinkIcon } from './food-icon';
+
+const productPhotos: Record<string, { name: RegExp; file: string; packshot?: boolean; alt?: string }> = {
+  'bebida-0': {
+    name: /^refrigerantes? em lata$/,
+    file: 'guarana-antarctica-lata.webp',
+    packshot: true,
+    alt: 'Embalagem de Guaraná Antarctica como exemplo de refrigerante em lata',
+  },
+  'bebida-1': { name: /^coca[- ]cola 1\s*(?:l|litro)$/, file: 'coca-cola-1l-pet.webp' },
+  'bebida-2': {
+    name: /^guarana(?: antarctica)? 1\s*(?:l|litro)$/,
+    file: 'guarana-antarctica-1l-pet.jpg',
+    packshot: true,
+    alt: 'Imagem ilustrativa da embalagem Guaraná Antarctica de 1 litro',
+  },
+  'bebida-9': {
+    name: /^h2oh?!?(?: limao)? 500\s*ml$/,
+    file: 'h2oh-limao-500ml.webp',
+    packshot: true,
+    alt: 'Embalagem de H2OH! Limão de 500 ml',
+  },
+  'bebida-10': {
+    name: /^vinho pergola 1\s*(?:l|litro)$/,
+    file: 'vinho-pergola-1l.webp',
+    packshot: true,
+    alt: 'Imagem ilustrativa da garrafa Pérgola Tinto Suave de 1 litro',
+  },
+};
+
+const juicePhotos: Record<string, string> = {
+  'Sucos da fruta:laranja': 'suco-laranja.webp',
+  'Sucos da fruta:morango': 'suco-morango.webp',
+  'Sucos de polpa:abacaxi com hortela': 'suco-abacaxi-com-hortela.webp',
+  'Sucos de polpa:acerola': 'suco-acerola.webp',
+  'Sucos de polpa:ameixa': 'suco-ameixa.webp',
+  'Sucos de polpa:cacau': 'suco-cacau.webp',
+  'Sucos de polpa:caja': 'suco-caja.webp',
+  'Sucos de polpa:cupuacu': 'suco-cupuacu.webp',
+  'Sucos de polpa:goiaba': 'suco-goiaba.webp',
+  'Sucos de polpa:graviola': 'suco-graviola.webp',
+  'Sucos de polpa:mangaba': 'suco-mangaba.webp',
+  'Sucos de polpa:maracuja': 'suco-maracuja.webp',
+  'Sucos de polpa:umbu': 'suco-umbu.webp',
+};
 
 export function BeverageCard({ entry, onAdd }: { entry: BeverageEntry; onAdd: (productId: string) => void }) {
   if (entry.kind === 'juice') return <JuiceCard entry={entry} onAdd={onAdd} />;
   const { product } = entry;
-  return <article className="drink-card"><div className="drink-icon"><DrinkIcon name={product.name} category={product.category} size={46} /></div><div className="drink-card-body"><h4>{product.name}</h4><span>{entry.category}</span><strong>{formatMoney(product.price)}</strong></div><button className="add-button" aria-label={'Adicionar ' + product.name} onClick={() => onAdd(product.id)}><LuPlus size={20} /></button></article>;
+  const photo = Object.hasOwn(productPhotos, product.id) ? productPhotos[product.id] : undefined;
+  return <article className="drink-card">
+    {photo?.name.test(normalizeMenuText(product.name))
+      ? <img className={photo.packshot ? 'drink-product-photo drink-product-packshot' : 'drink-product-photo'} src={'/bebidas/' + photo.file} alt={photo.alt ?? ''} width={240} height={400} loading="lazy" decoding="async"/>
+      : <div className="drink-icon"><DrinkIcon name={product.name} category={product.category} size={46}/></div>}
+    <div className="drink-card-body"><h4>{product.name}</h4><span>{entry.category}</span><strong>{formatMoney(product.price)}</strong></div>
+    <button className="add-button" aria-label={'Adicionar ' + product.name} onClick={() => onAdd(product.id)}><LuPlus size={20}/></button>
+  </article>;
 }
 
 function JuiceCard({ entry, onAdd }: { entry: Extract<BeverageEntry, { kind: 'juice' }>; onAdd: (productId: string) => void }) {
@@ -16,10 +67,16 @@ function JuiceCard({ entry, onAdd }: { entry: Extract<BeverageEntry, { kind: 'ju
   const selected = entry.variants.find(variant => variant.product.id === selectedId) || entry.variants[0];
   const volumes = [...new Set(entry.variants.map(variant => variant.volumeMl))];
   const preparations = [...new Set(entry.variants.map(variant => variant.preparation))];
+  const photo = juicePhotos[entry.category + ':' + normalizeMenuText(entry.name)];
   const preparationLabel = (value: JuiceVariant['preparation']) => value === 'leite' ? 'Com leite' : value === 'agua' ? 'Com água' : 'Da fruta';
   function choose(change: Parameters<typeof chooseJuiceVariant>[2]) { setSelectedId(chooseJuiceVariant(entry.variants, selected.product.id, change).product.id); }
   return <article className="drink-card juice-card" aria-label={'Suco de ' + entry.name}>
-    <div className="juice-card-heading"><div className="drink-icon"><DrinkIcon name={entry.name} category={selected.product.category} size={38} /></div><div><h4>{entry.name}</h4><span>{entry.category}</span></div></div>
+    <div className="juice-card-heading">
+      {photo
+        ? <img className="juice-product-photo" src={'/bebidas/' + photo} alt="" width={320} height={400} loading="lazy" decoding="async"/>
+        : <div className="drink-icon"><DrinkIcon name={entry.name} category={selected.product.category} size={38}/></div>}
+      <div><h4>{entry.name}</h4><span>{entry.category}</span></div>
+    </div>
     <div className="juice-options">
       <label><span>Tamanho</span><select aria-label={'Tamanho do suco de ' + entry.name} value={selected.volumeMl} onChange={event => choose({ volumeMl: Number(event.target.value) })}>{volumes.map(volume => <option key={volume} value={volume}>{volume} ml</option>)}</select></label>
       {preparations.some(value => value !== null) && <label><span>Preparo</span><select aria-label={'Preparo do suco de ' + entry.name} value={selected.preparation ?? 'natural'} onChange={event => choose({ preparation: event.target.value === 'natural' ? null : event.target.value as 'agua' | 'leite' })}>{preparations.map(preparation => <option key={preparation ?? 'natural'} value={preparation ?? 'natural'}>{preparationLabel(preparation)}</option>)}</select></label>}

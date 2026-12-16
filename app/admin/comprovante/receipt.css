@@ -1,0 +1,22 @@
+.receipt-document{margin:24px auto;padding:12px;color:#000;background:#fff;font-family:Consolas,"Courier New",monospace}
+.receipt-document.paper-80{width:80mm}
+.receipt-document.paper-58{width:58mm}
+.receipt-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:24px;font:14px sans-serif}
+.receipt-controls label{display:flex;gap:6px}
+.receipt-controls button,.receipt-controls select{padding:8px;border:1px solid #bbb;border-radius:5px}
+.receipt-document article>img{display:block;width:36mm;height:auto;margin:0 auto 8px;image-rendering:pixelated}
+.receipt-lines{font-size:8.5pt;font-weight:700;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.paper-58 .receipt-lines{font-size:7.5pt}
+.receipt-lines .center,.receipt-lines .heading,.receipt-lines .pizza-size{text-align:center}
+.receipt-lines .heading,.receipt-lines .pizza-size{font-size:1.45em;line-height:1.16;break-after:avoid}
+.receipt-lines hr{height:0;border:0;border-top:1pt solid #000;margin:1.3mm 0}
+.receipt-document article>.receipt-pix{width:36mm;margin:3mm auto;break-inside:avoid}
+@media print{
+  @page{margin:3mm}
+  .receipt-controls{display:none}
+  .receipt-document{margin:0;padding:0}
+  .receipt-document.paper-80{width:74mm}
+  .receipt-document.paper-58{width:52mm}
+  body{background:white!important}
+  .receipt-document article{break-inside:auto}
+}

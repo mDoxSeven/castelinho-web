@@ -19,14 +19,13 @@ export function beverageGroup(product: Pick<Product, 'name' | 'category'>): stri
   if (category.includes('polpa')) return 'Sucos de polpa';
   if (category.includes('fruta')) return 'Sucos da fruta';
   if (/suco/.test(category)) return product.category;
-  if (/cerveja|skol|original|heineken|budweiser|imperio/.test(name)) return 'Cervejas';
   if (/vinho|pergola/.test(name)) return 'Vinhos';
   if (/refrigerante|coca|guarana|h2o|h2oh|fanta|sprite|pepsi|soda/.test(name)) return 'Refrigerantes';
   if (/agua/.test(name)) return 'Águas';
   return category === 'bebidas' ? 'Outras bebidas' : product.category;
 }
 
-const beverageOrder = ['Refrigerantes', 'Águas', 'Cervejas', 'Vinhos', 'Sucos da fruta', 'Sucos de polpa', 'Outras bebidas'];
+const beverageOrder = ['Refrigerantes', 'Águas', 'Vinhos', 'Sucos da fruta', 'Sucos de polpa', 'Outras bebidas'];
 export function beverageGroups(products: Product[]) {
   return [...new Set(products.filter(product => product.active).map(beverageGroup))].sort((a, b) => {
     const ai = beverageOrder.indexOf(a), bi = beverageOrder.indexOf(b);

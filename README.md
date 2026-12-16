@@ -63,11 +63,15 @@ Pare o servidor antes de copiar a pasta `data` para um backup. Guarde também um
 
 ## Ativar os serviços externos
 
-**Google:** a opção está integrada ao código, mas só fica disponível quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estiverem preenchidos no ambiente. A pizzaria ainda precisa criar seu aplicativo no Google Cloud. Veja [docs/LOGIN-GOOGLE.md](docs/LOGIN-GOOGLE.md). O aplicativo não une contas automaticamente apenas porque possuem o mesmo e-mail; use o método utilizado no cadastro.
+### Integrações em produção
+
+Use o domínio HTTPS da pizzaria em `APP_URL`, mantenha o arquivo SQLite em volume persistente com backups e guarde uma chave aleatória estável de pelo menos 32 caracteres em `BETTER_AUTH_SECRET`. As credenciais salvas em **Admin → Integrações** são cifradas com uma chave derivada de `INTEGRATIONS_KEY` ou, na ausência dela, de `BETTER_AUTH_SECRET`. Guarde essa chave separadamente do banco. Trocar a chave exige recadastrar as credenciais. Se qualquer variável de um provedor estiver preenchida na hospedagem, configure o par inteiro lá ou limpe as duas e reinicie para usar o painel. A apresentação bloqueia as integrações.
+
+**Google** — Siga [o guia de login](docs/LOGIN-GOOGLE.md). O login social é exclusivo dos clientes e mantém contas existentes separadas.
 
 **Recuperação de senha:** configure `RESEND_API_KEY` e um remetente autorizado em `CUSTOMER_EMAIL_FROM`. Sem essa configuração, o sistema não oferece envio de recuperação nem simula que enviou uma mensagem. Quem está conectado pode alterar a senha em Minha conta. A confirmação de propriedade do e-mail por mensagem não está habilitada nesta versão.
 
-**Pix:** configure `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`, cadastre o webhook `${APP_URL}/api/pix/webhook` no Mercado Pago e teste a cobrança real antes de ativar. O servidor calcula os valores e consulta o pagamento na operadora. Um pagamento recebido em pedido cancelado exige acompanhamento da devolução.
+**Pix** — Em **Integrações**, copie a URL de notificações para Webhooks de pagamentos do Mercado Pago. Salve o Access Token e a assinatura secreta de produção no painel com sua senha administrativa. Como alternativa, use `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET` na hospedagem. Em **Configurações**, ative o Pix e salve. Antes de divulgar a loja, teste um pedido de baixo valor e confira se a confirmação automática aparece uma única vez. O servidor confere a assinatura, consulta a operadora e compara pedido, moeda e valor. Pagamentos recebidos após cancelamento exigem acompanhamento da devolução.
 
 **Cartões:** não estão habilitados. Nenhum número de cartão ou código de segurança é aceito no cadastro. A implementação futura deverá usar a tokenização do provedor de pagamento.
 

@@ -8,9 +8,10 @@ export function FlavorArt({ flavor, compact = false }: { flavor: Catalog['flavor
   const image = getFlavorImage(flavor);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const ready = image && failedSource !== image.src;
-  return <div className={'flavor-visual' + (compact ? ' compact' : '') + (ready ? ' illustrated' : ' placeholder')}>
+  const wide = ready && 'framing' in image && image.framing === 'landscape';
+  return <div className={'flavor-visual' + (compact ? ' compact' : '') + (ready ? ' illustrated' : ' placeholder') + (wide ? ' landscape' : '')}>
     {ready ? <>
-      <img src={image.src} alt={image.alt + ' — imagem ilustrativa'} width={640} height={640} loading="lazy" decoding="async" onError={() => setFailedSource(image.src)} />
+      <img src={image.src} alt={image.alt + ' - imagem ilustrativa'} width={wide ? 768 : 640} height={wide ? 512 : 640} loading="lazy" decoding="async" onError={() => setFailedSource(image.src)} />
       {!compact && <span className="flavor-image-credit">Imagem ilustrativa</span>}
     </> : <FoodIcon name={flavor.category === 'Doces' ? 'cake' : 'pizza'} size={compact ? 34 : 64} />}
   </div>;

@@ -20,23 +20,28 @@
     "present:local": "node scripts/present.mjs --local"
   },
   "dependencies": {
+    "better-auth": "^1.7.27",
+    "drizzle-orm": "0.45.2",
+    "next": "16.5.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "next": "16.3.4",
     "react-icons": "^5.5.0",
     "recharts": "^3.8.0",
-    "zod": "^3.25.76",
-    "drizzle-orm": "0.45.2",
-    "better-auth": "^1.7.27"
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "typescript": "5.9.3",
-    "tailwindcss": "4.2.1",
-    "@tailwindcss/postcss": "4.2.1",
     "drizzle-kit": "0.31.10",
-    "esbuild": "0.28.0"
+    "esbuild": "0.28.1",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.1"
+    }
   }
 }

@@ -18,9 +18,11 @@ test('all active beverages belong to one visible subcategory, with no lost or re
   const grouped = beverageGroups(menu.products).flatMap(group => active.filter(product => beverageGroup(product) === group));
   assert.equal(grouped.length, active.length);
   assert.deepEqual(new Set(grouped.map(product => product.id)), new Set(active.map(product => product.id)));
-  assert.deepEqual(beverageGroups(menu.products), ['Refrigerantes', 'Cervejas', 'Vinhos', 'Sucos da fruta', 'Sucos de polpa']);
+  assert.deepEqual(beverageGroups(menu.products), ['Refrigerantes', 'Vinhos', 'Sucos da fruta', 'Sucos de polpa']);
+  for (const id of ['bebida-3', 'bebida-4', 'bebida-5', 'bebida-6', 'bebida-7', 'bebida-8']) {
+    assert.throws(() => priceCart([{ kind: 'product', productId: id, quantity: 1 }], menu), /indisponível/i);
+  }
   assert.equal(beverageGroup(active.find(product => product.name.includes('H2O'))), 'Refrigerantes');
-  assert.equal(beverageGroup(active.find(product => product.name.includes('Original'))), 'Cervejas');
 });
 
 test('new beverage categories remain visible and inactive products do not add a filter', () => {
@@ -51,7 +53,7 @@ test('editing ingredients, name or category hides an obsolete illustration', () 
 
 test('48 juice variants become 13 flavor cards, retaining every original product ID', () => {
   const entries = beverageEntries(menu.products), juices = entries.filter(entry => entry.kind === 'juice');
-  assert.equal(entries.length, 24);
+  assert.equal(entries.length, 18);
   assert.equal(juices.length, 13);
   assert.equal(juices.filter(entry => entry.category === 'Sucos de polpa').length, 11);
   assert.equal(juices.filter(entry => entry.category === 'Sucos da fruta').length, 2);

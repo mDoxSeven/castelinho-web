@@ -4,7 +4,7 @@ import {createHmac} from 'node:crypto';
 import {staffAuthUser,staffAuthSession,staffAuthAccount,staffAuthVerification} from '@/db/schema';
 import {authDatabase} from './database';
 import {database,runtime,siteOrigin,HttpError} from './server';
-import type {StaffMember,StaffRole} from './staff-domain';
+import {defaultPermissions,type StaffMember,type StaffRole} from './staff-domain';
 
 export function staffAuth(request:Request,allowCreate=false){
   const env=runtime();
@@ -24,9 +24,9 @@ export async function currentStaff(request:Request):Promise<StaffMember|null>{
   if(!request.headers.get('cookie')?.includes('castelinho_staff'))return null;
   const session=await staffAuth(request).api.getSession({headers:request.headers});
   if(!session)return null;
-  const row=await database().prepare('SELECT u.id,u.name,u.email,m.role,m.active,m.created_at FROM staff_auth_user u JOIN staff_members m ON m.user_id=u.id WHERE u.id=? AND m.active=1').bind(session.user.id).first<{id:string;name:string;email:string;role:StaffRole;active:number;created_at:string}>();
+  const row=await database().prepare('SELECT u.id,u.name,u.email,m.role,m.active,m.permissions,m.created_at FROM staff_auth_user u JOIN staff_members m ON m.user_id=u.id WHERE u.id=? AND m.active=1').bind(session.user.id).first<{id:string;name:string;email:string;role:StaffRole;active:number;permissions:string|null;created_at:string}>();
   if(!row||!['admin','atendimento','cozinha'].includes(row.role))return null;
-  return {id:row.id,name:row.name,email:row.email,role:row.role,active:Boolean(row.active),createdAt:row.created_at};
+  return {id:row.id,name:row.name,email:row.email,role:row.role,active:Boolean(row.active),permissions:row.permissions?JSON.parse(row.permissions):defaultPermissions(row.role),createdAt:row.created_at};
 }
 export async function requireStaff(request:Request,roles?:StaffRole[]){
   const staff=await currentStaff(request);

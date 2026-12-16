@@ -62,5 +62,526 @@
     "category": "Salgadas",
     "src": "/pizzas/alema.webp",
     "alt": "Pizza Alemã de mussarela, bacon e cebola"
+  },
+  {
+    "id": "salgada-5",
+    "name": "Atum",
+    "description": "Atum e cebola fatiada.",
+    "category": "Salgadas",
+    "src": "/pizzas/atum.webp",
+    "alt": "Pizza Atum: Atum e cebola fatiada."
+  },
+  {
+    "id": "salgada-6",
+    "name": "Atum II",
+    "description": "Atum com cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/atum-ii.webp",
+    "alt": "Pizza Atum II: Atum com cebola e mussarela."
+  },
+  {
+    "id": "salgada-7",
+    "name": "Atum com mussarela",
+    "description": "Atum e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/atum-com-mussarela.webp",
+    "alt": "Pizza Atum com mussarela: Atum e mussarela."
+  },
+  {
+    "id": "salgada-8",
+    "name": "À moda do chefe",
+    "description": "Presunto, ovos, cebola, catupiry e bacon.",
+    "category": "Salgadas",
+    "src": "/pizzas/a-moda-do-chefe.webp",
+    "alt": "Pizza À moda do chefe: Presunto, ovos, cebola, catupiry e bacon."
+  },
+  {
+    "id": "salgada-9",
+    "name": "À moda da casa",
+    "description": "Frango, calabresa moída, cebola, tomate e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/a-moda-da-casa.webp",
+    "alt": "Pizza À moda da casa: Frango, calabresa moída, cebola, tomate e mussarela."
+  },
+  {
+    "id": "salgada-10",
+    "name": "Baiana",
+    "description": "Calabresa moída, parmesão ralado, ovos, tomate, cebola e pimenta.",
+    "category": "Salgadas",
+    "src": "/pizzas/baiana.webp",
+    "alt": "Pizza Baiana: Calabresa moída, parmesão ralado, ovos, tomate, cebola e pimenta."
+  },
+  {
+    "id": "salgada-11",
+    "name": "Bacon",
+    "description": "Bacon fatiado coberto com mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/bacon.webp",
+    "alt": "Pizza Bacon: Bacon fatiado coberto com mussarela."
+  },
+  {
+    "id": "salgada-12",
+    "name": "Bacon com catupiry",
+    "description": "Catupiry, bacon e parmesão ralado.",
+    "category": "Salgadas",
+    "src": "/pizzas/bacon-com-catupiry.webp",
+    "alt": "Pizza Bacon com catupiry: Catupiry, bacon e parmesão ralado."
+  },
+  {
+    "id": "salgada-13",
+    "name": "Bauru",
+    "description": "Mussarela, presunto e tomate.",
+    "category": "Salgadas",
+    "src": "/pizzas/bauru.webp",
+    "alt": "Pizza Bauru: Mussarela, presunto e tomate."
+  },
+  {
+    "id": "salgada-14",
+    "name": "Barcelona",
+    "description": "Lombo, milho, cebola e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/barcelona.webp",
+    "alt": "Pizza Barcelona: Lombo, milho, cebola e catupiry."
+  },
+  {
+    "id": "salgada-15",
+    "name": "Brasileira",
+    "description": "Atum, ovos, cebola, catupiry e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/brasileira.webp",
+    "alt": "Pizza Brasileira: Atum, ovos, cebola, catupiry e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-16",
+    "name": "Carmela",
+    "description": "Presunto, milho, catupiry e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/carmela.webp",
+    "alt": "Pizza Carmela: Presunto, milho, catupiry e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-17",
+    "name": "Canadá",
+    "description": "Lombo canadense, cebola, bacon e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/canada.webp",
+    "alt": "Pizza Canadá: Lombo canadense, cebola, bacon e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-18",
+    "name": "Calabresa com catupiry",
+    "description": "Calabresa fatiada, parmesão e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/calabresa-com-catupiry.webp",
+    "alt": "Pizza Calabresa com catupiry: Calabresa fatiada, parmesão e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-19",
+    "name": "Calabresa com mussarela",
+    "description": "Calabresa fatiada coberta com mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/calabresa-com-mussarela.webp",
+    "alt": "Pizza Calabresa com mussarela: Calabresa fatiada coberta com mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-20",
+    "name": "Calamussa",
+    "description": "Calabresa fatiada, mussarela e rodelas de tomate.",
+    "category": "Salgadas",
+    "src": "/pizzas/calamussa.webp",
+    "alt": "Pizza Calamussa: Calabresa fatiada, mussarela e rodelas de tomate.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-21",
+    "name": "Calabresa",
+    "description": "Calabresa fatiada e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/calabresa.webp",
+    "alt": "Pizza Calabresa: Calabresa fatiada e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-22",
+    "name": "Calabresa II",
+    "description": "Calabresa com mussarela e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/calabresa-ii.webp",
+    "alt": "Pizza Calabresa II: Calabresa com mussarela e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-23",
+    "name": "Carne seca",
+    "description": "Carne seca, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/carne-seca.webp",
+    "alt": "Pizza Carne seca: Carne seca, cebola e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-24",
+    "name": "Carioca",
+    "description": "Calabresa, milho verde e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/carioca.webp",
+    "alt": "Pizza Carioca: Calabresa, milho verde e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-25",
+    "name": "Castelinho",
+    "description": "Mussarela, calabresa, ovos, milho, cebola e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/castelinho.webp",
+    "alt": "Pizza Castelinho: Mussarela, calabresa, ovos, milho, cebola e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-26",
+    "name": "Camarão",
+    "description": "Camarão, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/camarao.webp",
+    "alt": "Pizza Camarão: Camarão, cebola e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-27",
+    "name": "Crocante",
+    "description": "Mussarela e batata palha.",
+    "category": "Salgadas",
+    "src": "/pizzas/crocante.webp",
+    "alt": "Pizza Crocante: Mussarela e batata palha.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-28",
+    "name": "Da hora",
+    "description": "Catupiry, mussarela, calabresa e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/da-hora.webp",
+    "alt": "Pizza Da hora: Catupiry, mussarela, calabresa e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-29",
+    "name": "Dois queijos",
+    "description": "Mussarela e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/dois-queijos.webp",
+    "alt": "Pizza Dois queijos: Mussarela e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-30",
+    "name": "Especial",
+    "description": "Frango, ovos, milho, catupiry e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/especial.webp",
+    "alt": "Pizza Especial: Frango, ovos, milho, catupiry e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-31",
+    "name": "Firenze",
+    "description": "Atum, ovos, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/firenze.webp",
+    "alt": "Pizza Firenze: Atum, ovos, cebola e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-32",
+    "name": "Frango caipira",
+    "description": "Frango, milho e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/frango-caipira.webp",
+    "alt": "Pizza Frango caipira: Frango, milho e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-33",
+    "name": "Frango com catupiry",
+    "description": "Frango desfiado coberto com catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/frango-com-catupiry.webp",
+    "alt": "Pizza Frango com catupiry: Frango desfiado coberto com catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-34",
+    "name": "Frango com queijo",
+    "description": "Frango com queijo.",
+    "category": "Salgadas",
+    "src": "/pizzas/frango-com-queijo.webp",
+    "alt": "Pizza Frango com queijo: Frango com queijo.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-35",
+    "name": "Francesa",
+    "description": "Mussarela, presunto, milho, bacon e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/francesa.webp",
+    "alt": "Pizza Francesa: Mussarela, presunto, milho, bacon e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-36",
+    "name": "Florença",
+    "description": "Mussarela, presunto, atum, ovos e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/florenca.webp",
+    "alt": "Pizza Florença: Mussarela, presunto, atum, ovos e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-37",
+    "name": "Gostosa",
+    "description": "Frango, ovos, milho, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/gostosa.webp",
+    "alt": "Pizza Gostosa: Frango, ovos, milho, cebola e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-38",
+    "name": "Italiana",
+    "description": "Salame tipo italiano, bacon, cebola e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/italiana.webp",
+    "alt": "Pizza Italiana: Salame tipo italiano, bacon, cebola e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-39",
+    "name": "Lombo com catupiry",
+    "description": "Lombo defumado coberto com catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/lombo-com-catupiry.webp",
+    "alt": "Pizza Lombo com catupiry: Lombo defumado coberto com catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-40",
+    "name": "Lombo com mussarela",
+    "description": "Lombo defumado coberto com mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/lombo-com-mussarela.webp",
+    "alt": "Pizza Lombo com mussarela: Lombo defumado coberto com mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-41",
+    "name": "Mexicana",
+    "description": "Calabresa, pimenta, cebola, ovos e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/mexicana.webp",
+    "alt": "Pizza Mexicana: Calabresa, pimenta, cebola, ovos e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-42",
+    "name": "Mineira",
+    "description": "Mussarela, milho, salame italiano, presunto, cebola e parmesão ralado.",
+    "category": "Salgadas",
+    "src": "/pizzas/mineira.webp",
+    "alt": "Pizza Mineira: Mussarela, milho, salame italiano, presunto, cebola e parmesão ralado.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-43",
+    "name": "Moda do papa",
+    "description": "Catupiry, calabresa moída, pimenta, bacon e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/moda-do-papa.webp",
+    "alt": "Pizza Moda do papa: Catupiry, calabresa moída, pimenta, bacon e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-44",
+    "name": "Mussarela",
+    "description": "Mussarela especial.",
+    "category": "Salgadas",
+    "src": "/pizzas/mussarela.webp",
+    "alt": "Pizza Mussarela: Mussarela especial.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-45",
+    "name": "Marguerita",
+    "description": "Mussarela, tomate, manjericão e parmesão.",
+    "category": "Salgadas",
+    "src": "/pizzas/marguerita.webp",
+    "alt": "Pizza Marguerita: Mussarela, tomate, manjericão e parmesão.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-46",
+    "name": "Napolitana",
+    "description": "Mussarela, parmesão ralado e rodelas de tomate.",
+    "category": "Salgadas",
+    "src": "/pizzas/napolitana.webp",
+    "alt": "Pizza Napolitana: Mussarela, parmesão ralado e rodelas de tomate.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-47",
+    "name": "Nordestina",
+    "description": "Carne seca, milho, ovos, bacon, mussarela e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/nordestina.webp",
+    "alt": "Pizza Nordestina: Carne seca, milho, ovos, bacon, mussarela e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-48",
+    "name": "Paulista",
+    "description": "Mussarela, calabresa, rodelas de tomate e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/paulista.webp",
+    "alt": "Pizza Paulista: Mussarela, calabresa, rodelas de tomate e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-49",
+    "name": "Oba oba",
+    "description": "Frango, bacon e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/oba-oba.webp",
+    "alt": "Pizza Oba oba: Frango, bacon e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-50",
+    "name": "Peito de peru",
+    "description": "Peito de peru com catupiry ou mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/peito-de-peru.webp",
+    "alt": "Pizza Peito de peru: Peito de peru com catupiry ou mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-51",
+    "name": "Peruana",
+    "description": "Atum, milho, cebola, ovos e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/peruana.webp",
+    "alt": "Pizza Peruana: Atum, milho, cebola, ovos e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-52",
+    "name": "Pepperoni",
+    "description": "Mussarela e salame tipo italiano.",
+    "category": "Salgadas",
+    "src": "/pizzas/pepperoni.webp",
+    "alt": "Pizza Pepperoni: Mussarela e salame tipo italiano.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-53",
+    "name": "Portuguesa",
+    "description": "Mussarela, presunto, calabresa, ovos e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/portuguesa.webp",
+    "alt": "Pizza Portuguesa: Mussarela, presunto, calabresa, ovos e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-54",
+    "name": "Quatro queijos",
+    "description": "Mussarela, catupiry, provolone e parmesão.",
+    "category": "Salgadas",
+    "src": "/pizzas/quatro-queijos.webp",
+    "alt": "Pizza Quatro queijos: Mussarela, catupiry, provolone e parmesão.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-55",
+    "name": "Q. delícia",
+    "description": "Frango, milho, cheddar e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/q-delicia.webp",
+    "alt": "Pizza Q. delícia: Frango, milho, cheddar e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-56",
+    "name": "Santista",
+    "description": "Frango desfiado, calabresa moída e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/santista.webp",
+    "alt": "Pizza Santista: Frango desfiado, calabresa moída e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-57",
+    "name": "Romana",
+    "description": "Atum, mussarela, tomate e parmesão ralado.",
+    "category": "Salgadas",
+    "src": "/pizzas/romana.webp",
+    "alt": "Pizza Romana: Atum, mussarela, tomate e parmesão ralado.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-58",
+    "name": "Sergipana",
+    "description": "Lombo canadense, catupiry e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/sergipana.webp",
+    "alt": "Pizza Sergipana: Lombo canadense, catupiry e mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-59",
+    "name": "Salame com mussarela",
+    "description": "Salame fatiado coberto com mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/salame-com-mussarela.webp",
+    "alt": "Pizza Salame com mussarela: Salame fatiado coberto com mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-60",
+    "name": "Sueca",
+    "description": "Mussarela, catupiry, bacon e cebola.",
+    "category": "Salgadas",
+    "src": "/pizzas/sueca.webp",
+    "alt": "Pizza Sueca: Mussarela, catupiry, bacon e cebola.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-61",
+    "name": "Toscana",
+    "description": "Calabresa moída coberta com mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/toscana.webp",
+    "alt": "Pizza Toscana: Calabresa moída coberta com mussarela.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-62",
+    "name": "Três queijos",
+    "description": "Mussarela, provolone e catupiry.",
+    "category": "Salgadas",
+    "src": "/pizzas/tres-queijos.webp",
+    "alt": "Pizza Três queijos: Mussarela, provolone e catupiry.",
+    "framing": "landscape"
+  },
+  {
+    "id": "salgada-63",
+    "name": "Veneza",
+    "description": "Frango, bacon, milho verde e mussarela.",
+    "category": "Salgadas",
+    "src": "/pizzas/veneza.webp",
+    "alt": "Pizza Veneza: Frango, bacon, milho verde e mussarela.",
+    "framing": "landscape"
   }
 ]
