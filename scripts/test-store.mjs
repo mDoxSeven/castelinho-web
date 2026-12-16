@@ -105,7 +105,7 @@ test('endereços são privados, têm principal único e não aceitam dados de ca
   await call('account/addresses','POST',{...address,label:'Trabalho',number:'20',isDefault:true},alice);
   assert.equal((await account(alice)).addresses.filter(a=>a.isDefault).length,1);
 });
-test('pedido exige conta e usa cadastro do dono, com idempotência e privacidade',async()=>{
+test('pedido com endereço salvo exige conta e usa cadastro do dono, com idempotência e privacidade',async()=>{
   const payload={key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Nome adulterado',phone:'11888888888',email:'beto@example.test',address:'',addressId,zoneId:'centro',mode:'delivery',paymentMethod:'cash',note:'',consent:true,expectedTotal:5500,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]};
   assert.equal((await call('orders','POST',payload)).status,401);
   assert.equal((await call('orders','POST',payload,bob)).status,404);
@@ -436,5 +436,74 @@ test('Pix exige HTTPS e ativação, rejeita assinatura inválida e confirma apen
     for(let i=0;i<2;i++)assert.equal((await notify(signature)).status,200);
     assert.deepEqual({...db.prepare("SELECT status,payment_status FROM orders WHERE provider_id='12345'").get()},{status:'confirmed',payment_status:'paid'});
   }finally{globalThis.fetch=original;process.env.APP_URL=origin;update.run(JSON.stringify(settings));}
+});
+test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedido com a chave',async()=>{
+  const db=rawDatabase();
+  db.prepare("DELETE FROM rate_limits WHERE key LIKE 'checkout:%'").run();
+  const people=()=>db.prepare('SELECT count(*) n FROM customers').get().n;
+  const before=people();
+  const make=()=>({guest:true,key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Visitante Teste',phone:'11999999999',address:'',zoneId:null,mode:'pickup',paymentMethod:'cash',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]});
+  const pickup=make();
+  const response=await call('orders','POST',pickup);
+  assert.equal(response.status,201,await response.clone().text());
+  const order=await response.json(),path='orders/'+order.id;
+  assert.equal((await (await call('orders','POST',pickup)).json()).id,order.id);
+  assert.equal((await call('orders','POST',{...pickup,token:make().token})).status,409);
+  const row=db.prepare('SELECT * FROM orders WHERE public_id=?').get(order.id);
+  assert.equal(row.customer_id,null);assert.equal(row.email,'');assert.equal(row.name,pickup.name);
+  const headers={'x-order-token':pickup.token},bad={'x-order-token':make().token};
+  assert.equal((await call(path,'GET',undefined,anonymous,headers)).status,200);
+  assert.equal((await call(path,'GET',undefined,bob,bad)).status,404);
+  assert.equal((await call(path)).status,404);
+  const message={body:'Pode confirmar?',clientKey:crypto.randomUUID()};
+  assert.equal((await call(path+'/messages','POST',message,anonymous,bad)).status,404);
+  assert.equal((await call(path+'/messages','POST',message,anonymous,headers)).status,201);
+  assert.equal((await call(path+'/messages','GET',undefined,bob)).status,404);
+  assert.equal((await call(path+'/messages','GET',undefined,anonymous,headers)).status,200);
+  assert.equal((await call('admin/'+path+'/messages','GET',undefined,manager)).status,200);
+  const guestAddress={street:'Rua das Flores',number:'10',neighborhood:'Centro',reference:'Porta azul',zoneId:'centro'};
+  const delivery={...make(),mode:'delivery',guestAddress,zoneId:'centro',expectedTotal:5500};
+  assert.equal((await call('orders','POST',{...delivery,addressId})).status,400);
+  assert.equal((await call('orders','POST',{...delivery,guestAddress:undefined})).status,400);
+  assert.equal((await call('orders','POST',{...delivery,guestAddress:{...guestAddress,neighborhood:'Outro'}})).status,400);
+  assert.equal((await call('orders','POST',{...delivery,expectedTotal:5000})).status,409);
+  const delivered=await call('orders','POST',delivery);
+  assert.equal(delivered.status,201,await delivered.clone().text());
+  const saved=db.prepare('SELECT * FROM orders WHERE request_key=?').get(delivery.key);
+  assert.equal(saved.delivery_fee,500);assert.match(saved.address,/Porta azul/);
+  assert.equal(people(),before);
+  assert.equal((await call('orders','POST',{...make(),paymentMethod:'pix',cpf:'12345678901'})).status,400);
+});
+test('Pix de visitante usa o e-mail da cobrança e exige a chave para consultar',async()=>{
+  const db=rawDatabase();
+  const previous=db.prepare("SELECT value FROM configuration WHERE key='settings'").get().value;
+  const update=db.prepare("UPDATE configuration SET value=? WHERE key='settings'");
+  const original=globalThis.fetch;
+  const site='https://pizzaria.example.test';
+  const input={guest:true,key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Cliente Pix',email:'pix@example.test',cpf:'12345678901',phone:'79999999999',mode:'pickup',address:'',zoneId:null,paymentMethod:'pix',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]};
+  try{
+    process.env.APP_URL=site;
+    update.run(JSON.stringify({...JSON.parse(previous),pixEnabled:true}));
+    let payment;
+    globalThis.fetch=async(url,init)=>{
+      if(init.method==='POST'){
+        const data=JSON.parse(init.body);
+        assert.equal(data.payer.email,input.email);
+        assert.equal(data.transaction_amount,50);
+        payment={id:99999,status:'pending',external_reference:data.external_reference,currency_id:'BRL',payment_method_id:'pix',transaction_amount:50,point_of_interaction:{transaction_data:{qr_code:'teste'}}};
+        return Response.json(payment);
+      }
+      assert.equal(url,'https://api.mercadopago.com/v1/payments/99999');
+      return Response.json({...payment,status:'approved'});
+    };
+    const response=await call('orders','POST',input,anonymous,{Origin:site});
+    assert.equal(response.status,201,await response.clone().text());
+    const order=await response.json();
+    assert.equal(order.pix.code,'teste');
+    const refresh='orders/'+order.id+'/refresh-payment';
+    assert.equal((await call(refresh,'POST',{},anonymous,{Origin:site})).status,404);
+    const paid=await call(refresh,'POST',{},anonymous,{Origin:site,'x-order-token':input.token});
+    assert.equal((await paid.json()).paymentStatus,'paid');
+  }finally{globalThis.fetch=original;process.env.APP_URL=origin;update.run(previous);}
 });
 test.after(()=>{rawDatabase().close();for(const name of readdirSync(temporary)){try{unlinkSync(join(temporary,name));}catch{}}try{rmdirSync(temporary);}catch{}});

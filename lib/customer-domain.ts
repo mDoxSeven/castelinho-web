@@ -19,6 +19,12 @@ export const addressSchema=z.object({
     .refine(value=>value===''||/^\d{8}$/.test(value),'O CEP deve ter 8 números.').default(''),
   zoneId:z.string().max(80).nullable().default(null),isDefault:z.boolean().default(false),
 }).strict();
+export const guestAddressSchema=addressSchema.pick({
+  street:true,number:true,neighborhood:true,complement:true,reference:true,zoneId:true,
+});
+export function formatGuestAddress(address:z.infer<typeof guestAddressSchema>){
+  return [address.street+', '+address.number,address.complement,address.neighborhood,address.reference?'Referência: '+address.reference:''].filter(Boolean).join(' · ');
+}
 export type AddressInput=z.infer<typeof addressSchema>;
 export type CustomerAddress=AddressInput&{id:string};
 export type CustomerProfile={id:string;name:string;phone:string;email:string;createdAt:string};

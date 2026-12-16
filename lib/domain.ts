@@ -6,6 +6,7 @@ const label = z.string().trim().min(1).max(120);
 const identified = {id:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),name:label,active:z.boolean()};
 export const catalogSchema = z.object({
   drinkPromo:z.boolean().optional(),
+  welcomeOfferEnabled:z.boolean().optional(),
   flavors:z.array(z.object({...identified,description:z.string().max(600),premiumExtra:money,category:z.enum(['Salgadas','Doces'])})).min(1).max(300),
   sizes:z.array(z.object({...identified,price:money.refine(v=>v>0),slices:z.number().int().min(1).max(30),maxFlavors:z.number().int().min(1).max(6)})).min(1).max(12),
   borders:z.array(z.object({...identified,price:money.nullable()})).max(40),

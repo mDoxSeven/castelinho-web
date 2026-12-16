@@ -1,9 +1,9 @@
 import {rawDatabase} from './database';
 import {requireCustomer} from './customer-auth';
 import {requireStaff} from './staff-auth';
-import {HttpError,limit} from './server';
+import {HttpError,limit,digest,safeEqual} from './server';
 import {chatInput,chatReadInput,type ChatAudience,type ChatMessage,type ChatSummary} from './chat-domain';
-type Access={orderId:number;publicId:string;type:ChatAudience;id:string;name:string;role:string|null};
+type Access={guest?:boolean;orderId:number;publicId:string;type:ChatAudience;id:string;name:string;role:string|null};
 type MessageRow={id:number;order_id:number;author_type:string;author_id:string;author_name:string;author_role:string|null;body:string;created_at:string};
 const kitchenStatuses=['confirmed','preparing','ready'];
 const firstName=(value:string)=>value.trim().split(/\s+/)[0]||'Equipe';
@@ -11,7 +11,7 @@ function checkAccess(access:Access){
   const db=rawDatabase();const order=db.prepare('SELECT id,customer_id,status FROM orders WHERE id=?').get(access.orderId) as {id:number;customer_id:string|null;status:string}|undefined;
   if(!order)throw new HttpError(404,'Conversa não encontrada.');
   if(access.type==='customer'){
-    if(order.customer_id!==access.id)throw new HttpError(404,'Conversa não encontrada na sua conta.');
+    if(access.guest?order.customer_id!==null:order.customer_id!==access.id)throw new HttpError(404,'Conversa não encontrada na sua conta.');
   }else{
     const member=db.prepare('SELECT role,active FROM staff_members WHERE user_id=?').get(access.id) as {role:string;active:number}|undefined;
     if(!member?.active||!['admin','atendimento','cozinha'].includes(member.role))throw new HttpError(403,'Entre novamente na Área da equipe.');
@@ -20,6 +20,14 @@ function checkAccess(access:Access){
   }
 }
 async function authorize(request:Request,publicId:string,type:ChatAudience):Promise<Access>{
+  if(type==='customer'&&request.headers.has('x-order-token')){
+    const guest=rawDatabase().prepare('SELECT id,name,token_hash FROM orders WHERE public_id=? AND customer_id IS NULL').get(publicId) as {id:number;name:string;token_hash:string}|undefined;
+    if(guest){
+      const token=request.headers.get('x-order-token')??'';
+      if(!/^[a-f0-9]{64}$/.test(token)||!safeEqual(guest.token_hash,await digest(token)))throw new HttpError(404,'Conversa não encontrada.');
+      return {guest:true,orderId:guest.id,publicId,type,id:'guest:'+publicId,name:firstName(guest.name),role:null};
+    }
+  }
   const actor=type==='customer'?await requireCustomer(request):await requireStaff(request);
   const order=rawDatabase().prepare('SELECT id FROM orders WHERE public_id=?').get(publicId) as {id:number}|undefined;
   if(!order)throw new HttpError(404,'Conversa não encontrada.');

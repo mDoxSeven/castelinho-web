@@ -8,7 +8,7 @@ import { promoChoice,cartItemSchema,catalogSchema,promotionSchema,settingsSchema
 import { database,getSettings,getCatalog,getPromotion,setConfig,adminUser,pixAvailable,digest,safeEqual,HttpError,limit,mercadoPago,reconcile,publicOrder,runtime,siteOrigin,type Order } from '@/lib/server';
 import {currentCustomer,requireCustomer,customerAccount,googleAvailable,recoveryAvailable} from '@/lib/customer-auth';
 import {listAddresses,findAddress,saveAddress,deleteAddress,updateProfile,findCustomer,customerView} from '@/lib/customer-repository';
-import {customerProfileSchema,formatAddress,normalizeNeighborhood} from '@/lib/customer-domain';
+import {customerProfileSchema,formatAddress,guestAddressSchema,formatGuestAddress,normalizeNeighborhood} from '@/lib/customer-domain';
 import {aggregateItemSales,type ItemSaleRow} from '@/lib/report-items';
 import {can,type StaffPermission} from '@/lib/staff-domain';
 import {getPrintSettings,listPrinters,enqueuePrint,recentPrintJobs} from '@/lib/printing';
@@ -18,12 +18,13 @@ export const dynamic='force-dynamic';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 const orderInput=z.object({
   key:z.string().uuid(),token:z.string().regex(/^[a-f0-9]{64}$/),
-  name:z.string().trim().min(2).max(100),phone:z.string().regex(/^\d{10,11}$/),email:z.string().email().max(180),
+  name:z.string().trim().min(2).max(100),phone:z.string().regex(/^\d{10,11}$/),email:z.union([z.string().trim().email().max(180),z.literal('')]).default(''),
   cpf:z.string().regex(/^\d{11}$/).optional(),address:z.string().trim().max(300),zoneId:z.string().max(80).nullable(),
   mode:z.enum(['delivery','pickup']),paymentMethod:z.enum(['pix','cash']),note:z.string().trim().max(500),
   promoDrink:promoChoice.optional(),items:z.array(cartItemSchema).min(1).max(40),consent:z.literal(true),
   expectedTotal:z.number().int().min(1).max(60000000),
   addressId:z.string().uuid().nullable().default(null),
+  guest:z.boolean().optional(),guestAddress:guestAddressSchema.optional(),
 });
 const getOrder=(id:string)=>database().prepare('SELECT * FROM orders WHERE public_id=?').bind(id).first<Order>();
 const deliveryPaymentInput=z.object({
@@ -47,8 +48,10 @@ async function body(request:Request){
   try{return JSON.parse(raw);}catch{throw new HttpError(400,'Dados inválidos.');}
 }
 async function createOrder(request:Request){
-  const customer=await requireCustomer(request);
   const input=orderInput.parse(await body(request));
+  if(input.guest&&input.addressId)throw new HttpError(400,'Informe o endereço deste pedido.');
+  const customer=input.guest?{id:null,name:input.name,phone:input.phone,email:input.email}:await requireCustomer(request);
+  if(input.paymentMethod==='pix'&&!customer.email)throw new HttpError(400,'Informe o e-mail para o Pix.');
   const requestHash=await digest(JSON.stringify({...input,customerId:customer.id}));
   const tokenHash=await digest(input.token);
   let order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
@@ -59,9 +62,16 @@ async function createOrder(request:Request){
     if(!customerProfileSchema.safeParse({name:customer.name,phone:customer.phone}).success)throw new HttpError(400,'Complete seu nome e telefone em Minha conta antes de pedir.');
     if(!isOpen(settings))throw new HttpError(409,'A pizzaria não está recebendo pedidos agora.');
     if(input.mode==='pickup'&&!settings.pickupEnabled)throw new HttpError(400,'A retirada está indisponível.');
-    const address=input.mode==='delivery'&&input.addressId?await findAddress(customer.id,input.addressId):null;
+    const savedAddress=input.mode==='delivery'&&customer.id&&input.addressId?await findAddress(customer.id,input.addressId):null;
+    const guestAddress=input.guest&&input.mode==='delivery'?input.guestAddress:undefined;
+    const address=savedAddress??guestAddress;
     const zone=settings.zones.find(z=>z.id===(address?.zoneId??input.zoneId)&&z.active);
-    if(input.mode==='delivery'&&(!address||settings.zones.some(z=>z.active)&&(!zone||!address.zoneId&&normalizeNeighborhood(address.neighborhood)!==normalizeNeighborhood(zone.name))))throw new HttpError(400,'Escolha um endereço salvo em um bairro atendido pela pizzaria.');
+    if(input.mode==='delivery'){
+      if(!address)throw new HttpError(400,'Informe o endereço de entrega.');
+      if(settings.zones.some(z=>z.active)&&(!zone||((guestAddress||!address.zoneId)&&normalizeNeighborhood(address.neighborhood)!==normalizeNeighborhood(zone.name))))
+        throw new HttpError(400,'Escolha um bairro atendido pela pizzaria.');
+    }
+    const destination=savedAddress?formatAddress(savedAddress):guestAddress?formatGuestAddress(guestAddress):'Retirada na pizzaria';
     if(input.paymentMethod==='cash'&&!settings.cashEnabled)throw new HttpError(400,'O pagamento na entrega está indisponível.');
     if(input.paymentMethod==='pix'&&(!pixAvailable(settings)||!input.cpf))throw new HttpError(400,'O Pix ainda não está disponível. Escolha outra forma de pagamento.');
     const priced=priceCart(input.items,catalog,input.promoDrink);
@@ -70,9 +80,9 @@ async function createOrder(request:Request){
     if(input.expectedTotal!==priced.subtotal+fee)throw new HttpError(409,'O cardápio ou a taxa mudou. Atualize a página e confira os valores antes de pedir.');
     const id=crypto.randomUUID();const now=new Date().toISOString();
     await database().prepare('INSERT INTO orders(public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING')
-      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,input.mode==='delivery'?formatAddress(address!):'Retirada na pizzaria',input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,input.note,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
+      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,destination,input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,input.note,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
     order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
-    if(!order||!safeEqual(order.request_hash,requestHash))throw new HttpError(409,'Pedido divergente. Atualize a sacola.');
+    if(!order||order.customer_id!==customer.id||!safeEqual(order.token_hash,tokenHash)||!safeEqual(order.request_hash,requestHash))throw new HttpError(409,'Pedido divergente. Atualize a sacola.');
   }
   if(order.payment_method==='pix'&&!order.provider_id&&order.status==='awaiting_payment'){
     const payment=await mercadoPago('/v1/payments',{method:'POST',headers:{'X-Idempotency-Key':order.public_id},body:JSON.stringify({transaction_amount:order.total/100,description:`Pedido Castelinho #${order.id}`,payment_method_id:'pix',external_reference:order.public_id,notification_url:runtime().PUBLIC_SITE_URL+'/api/pix/webhook',date_of_expiration:new Date(Date.now()+30*60000).toISOString(),payer:{email:order.email,first_name:order.name,identification:{type:'CPF',number:input.cpf}}})});

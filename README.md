@@ -31,7 +31,7 @@ Abra **http://localhost:3000**. O comando do primeiro administrador pede nome, e
 - Cadastro e login com e-mail e senha, sessão protegida por cookie HttpOnly e saída da conta.
 - Nome, telefone, e-mail de acesso e até oito endereços, com principal, complemento, referência, cidade, estado e CEP opcional.
 - Endereços e pedidos privados por conta. Os pedidos mantêm os dados usados na compra, mesmo após editar o cadastro.
-- Conclusão do pedido usando os dados da conta e um endereço salvo atendido pela pizzaria. A sacola é preservada durante o login.
+- Pedido com ou sem conta. Visitantes acompanham o último pedido e o chat neste navegador. A sacola é preservada durante o login.
 - Histórico e acompanhamento do pedido, incluindo confirmação Pix quando a integração de pagamento estiver configurada.
 - Painel `/admin` com pedidos, cozinha, clientes, cadastros, vendas, bairros, exportação e configurações.
 - Área da equipe em `/equipe/entrar`, com contas, sessões e senhas separadas dos clientes. Administrador com gestão completa, Atendimento com pedidos e Cozinha com fila de preparo.
@@ -39,7 +39,7 @@ Abra **http://localhost:3000**. O comando do primeiro administrador pede nome, e
 
 ## Clientes e equipe
 
-Clientes entram em `/conta` para fazer pedidos. Funcionários entram em **/equipe/entrar**; o painel fica em `/admin` e mostra somente as ferramentas permitidas à função. O rodapé do site contém a entrada Área da equipe. Não há cadastro público de funcionários nem login Google para a equipe.
+Clientes podem pedir como visitantes ou entrar em `/conta` para usar endereços salvos e consultar o histórico. Funcionários entram em **/equipe/entrar**; o painel fica em `/admin` e mostra somente as ferramentas permitidas à função. O rodapé do site contém a entrada Área da equipe. Não há cadastro público de funcionários nem login Google para a equipe.
 
 O primeiro responsável cria seu acesso local com `npm run admin:setup`. Esse comando não promove contas de clientes nem transforma funcionários existentes em administradores. A partir daí, use **Funcionários** para criar acessos, escolher funções, redefinir senhas e desativar pessoas. É possível alterar a própria senha em Minha senha. Mudanças de função, desativação e redefinições encerram as sessões afetadas. A sessão da equipe dura até oito horas.
 

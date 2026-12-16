@@ -1,14 +1,17 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {LuMessageCircle,LuSendHorizontal,LuRefreshCw,LuCheckCheck,LuChevronUp,LuChevronDown,LuLoaderCircle} from 'react-icons/lu';
-import {api} from '@/lib/client';
+import {api as request} from '@/lib/client';
 import type {ChatAudience,ChatMessage,ChatPage,ChatSummary} from '@/lib/chat-domain';
 const merge=(old:ChatMessage[],next:ChatMessage[])=>Array.from(new Map([...old,...next].map(message=>[message.id,message])).values()).sort((a,b)=>a.id-b.id);
 const stamp=(time:string)=>new Date(time).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const clock=(time:string)=>new Date(time).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
-export function OrderChat({orderId,audience='customer',defaultOpen=false}:{orderId:string;audience?:ChatAudience;defaultOpen?:boolean}){
+export function OrderChat({orderId,orderToken,audience='customer',defaultOpen=false}:{orderId:string;orderToken?:string;audience?:ChatAudience;defaultOpen?:boolean}){
   const [open,setOpen]=useState(defaultOpen),[messages,setMessages]=useState<ChatMessage[]>([]),[summary,setSummary]=useState<ChatSummary>({latestId:0,unread:0,otherReadId:0}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[draft,setDraft]=useState(''),[sending,setSending]=useState(false),[older,setOlder]=useState(false),[loadingOlder,setLoadingOlder]=useState(false),[atBottom,setAtBottom]=useState(true),[updated,setUpdated]=useState('');
   const list=useRef<HTMLDivElement>(null),form=useRef<HTMLFormElement>(null),cursor=useRef(0),initialized=useRef(false),nearBottom=useRef(true),alive=useRef(true),refresh=useRef<()=>Promise<void>>(async()=>{}),attempt=useRef<{body:string;clientKey:string}|null>(null),ack=useRef(0),readTarget=useRef(0),readBusy=useRef(false);
+  function api<T>(path:string,options:RequestInit={}){
+    return request<T>(path,orderToken&&audience==='customer'?{...options,headers:{...options.headers,'x-order-token':orderToken}}:options);
+  }
   const base=(audience==='staff'?'admin/':'')+'orders/'+orderId+'/messages';
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   async function markSeen(){
