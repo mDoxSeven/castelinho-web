@@ -1,0 +1,4 @@
+.location-info-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#17120dc9}
+.location-info{width:min(420px,100%);padding:28px;border-radius:16px;background:#fff;color:#272522;box-shadow:0 20px 70px #0005}
+.location-info h3{font-size:1.4rem;margin-bottom:12px}
+.location-info p{line-height:1.5}

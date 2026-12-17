@@ -24,7 +24,7 @@ const orderInput=z.object({
   promoDrink:promoChoice.optional(),items:z.array(cartItemSchema).min(1).max(40),consent:z.literal(true),
   expectedTotal:z.number().int().min(1).max(60000000),
   addressId:z.string().uuid().nullable().default(null),
-  guest:z.boolean().optional(),guestAddress:guestAddressSchema.optional(),
+  guest:z.boolean().optional(),guestAddress:guestAddressSchema.optional(),guestLocation:z.object({latitude:z.number().finite().min(-90).max(90),longitude:z.number().finite().min(-180).max(180),accuracy:z.number().finite().min(0).max(100000)}).strict().optional(),
 });
 const getOrder=(id:string)=>database().prepare('SELECT * FROM orders WHERE public_id=?').bind(id).first<Order>();
 const deliveryPaymentInput=z.object({
@@ -50,6 +50,7 @@ async function body(request:Request){
 async function createOrder(request:Request){
   const input=orderInput.parse(await body(request));
   if(input.guest&&input.addressId)throw new HttpError(400,'Informe o endereço deste pedido.');
+  if(input.guest&&!input.guestLocation)throw new HttpError(400,'Ative a localização para fazer um pedido sem login.');
   const customer=input.guest?{id:null,name:input.name,phone:input.phone,email:input.email}:await requireCustomer(request);
   if(input.paymentMethod==='pix'&&!customer.email)throw new HttpError(400,'Informe o e-mail para o Pix.');
   const requestHash=await digest(JSON.stringify({...input,customerId:customer.id}));
@@ -78,9 +79,11 @@ async function createOrder(request:Request){
     if(priced.subtotal<settings.minimumOrder)throw new HttpError(400,'O valor está abaixo do pedido mínimo.');
     const fee=input.mode==='delivery'?(zone?.fee??0):0;
     if(input.expectedTotal!==priced.subtotal+fee)throw new HttpError(409,'O cardápio ou a taxa mudou. Atualize a página e confira os valores antes de pedir.');
+    const locationNote=input.guestLocation?'Localização informada pelo navegador: https://www.google.com/maps?q='+input.guestLocation.latitude.toFixed(6)+','+input.guestLocation.longitude.toFixed(6)+' (precisão aproximada: '+Math.round(input.guestLocation.accuracy)+' m)':'';
+    const orderNote=[input.note,locationNote].filter(Boolean).join(' | ');
     const id=crypto.randomUUID();const now=new Date().toISOString();
     await database().prepare('INSERT INTO orders(public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING')
-      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,destination,input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,input.note,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
+      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,destination,input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,orderNote,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
     order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
     if(!order||order.customer_id!==customer.id||!safeEqual(order.token_hash,tokenHash)||!safeEqual(order.request_hash,requestHash))throw new HttpError(409,'Pedido divergente. Atualize a sacola.');
   }

@@ -442,15 +442,16 @@ test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedi
   db.prepare("DELETE FROM rate_limits WHERE key LIKE 'checkout:%'").run();
   const people=()=>db.prepare('SELECT count(*) n FROM customers').get().n;
   const before=people();
-  const make=()=>({guest:true,key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Visitante Teste',phone:'11999999999',address:'',zoneId:null,mode:'pickup',paymentMethod:'cash',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]});
+  const make=()=>({guest:true,guestLocation:{latitude:-11.27,longitude:-37.80,accuracy:25},key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Visitante Teste',phone:'11999999999',address:'',zoneId:null,mode:'pickup',paymentMethod:'cash',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]});
   const pickup=make();
+  assert.equal((await call('orders','POST',{...make(),guestLocation:undefined})).status,400);
   const response=await call('orders','POST',pickup);
   assert.equal(response.status,201,await response.clone().text());
   const order=await response.json(),path='orders/'+order.id;
   assert.equal((await (await call('orders','POST',pickup)).json()).id,order.id);
   assert.equal((await call('orders','POST',{...pickup,token:make().token})).status,409);
   const row=db.prepare('SELECT * FROM orders WHERE public_id=?').get(order.id);
-  assert.equal(row.customer_id,null);assert.equal(row.email,'');assert.equal(row.name,pickup.name);
+  assert.equal(row.customer_id,null);assert.equal(row.email,'');assert.equal(row.name,pickup.name);assert.match(row.note,/google.com\/maps\?q=-11.270000,-37.800000/);
   const headers={'x-order-token':pickup.token},bad={'x-order-token':make().token};
   assert.equal((await call(path,'GET',undefined,anonymous,headers)).status,200);
   assert.equal((await call(path,'GET',undefined,bob,bad)).status,404);
@@ -480,7 +481,7 @@ test('Pix de visitante usa o e-mail da cobrança e exige a chave para consultar'
   const update=db.prepare("UPDATE configuration SET value=? WHERE key='settings'");
   const original=globalThis.fetch;
   const site='https://pizzaria.example.test';
-  const input={guest:true,key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Cliente Pix',email:'pix@example.test',cpf:'12345678901',phone:'79999999999',mode:'pickup',address:'',zoneId:null,paymentMethod:'pix',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]};
+  const input={guest:true,guestLocation:{latitude:-11.27,longitude:-37.80,accuracy:25},key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Cliente Pix',email:'pix@example.test',cpf:'12345678901',phone:'79999999999',mode:'pickup',address:'',zoneId:null,paymentMethod:'pix',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]};
   try{
     process.env.APP_URL=site;
     update.run(JSON.stringify({...JSON.parse(previous),pixEnabled:true}));
