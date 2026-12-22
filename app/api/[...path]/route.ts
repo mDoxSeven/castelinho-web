@@ -1,3 +1,4 @@
+import {customerNote,guestLocationSchema,staffOrderDetails} from '@/lib/order-location';
 import {integrationSource,publicHttps,saveIntegration} from '@/lib/integrations';
 import {verifyPassword} from 'better-auth/crypto';
 import {readChat,sendChat,markChatRead,chatInbox,customerChatUnread} from '@/lib/chat-repository';
@@ -24,7 +25,7 @@ const orderInput=z.object({
   promoDrink:promoChoice.optional(),items:z.array(cartItemSchema).min(1).max(40),consent:z.literal(true),
   expectedTotal:z.number().int().min(1).max(60000000),
   addressId:z.string().uuid().nullable().default(null),
-  guest:z.boolean().optional(),guestAddress:guestAddressSchema.optional(),guestLocation:z.object({latitude:z.number().finite().min(-90).max(90),longitude:z.number().finite().min(-180).max(180),accuracy:z.number().finite().min(0).max(100000)}).strict().optional(),
+  guest:z.boolean().optional(),guestAddress:guestAddressSchema.optional(),guestLocation:guestLocationSchema.optional(),
 });
 const getOrder=(id:string)=>database().prepare('SELECT * FROM orders WHERE public_id=?').bind(id).first<Order>();
 const deliveryPaymentInput=z.object({
@@ -79,11 +80,10 @@ async function createOrder(request:Request){
     if(priced.subtotal<settings.minimumOrder)throw new HttpError(400,'O valor está abaixo do pedido mínimo.');
     const fee=input.mode==='delivery'?(zone?.fee??0):0;
     if(input.expectedTotal!==priced.subtotal+fee)throw new HttpError(409,'O cardápio ou a taxa mudou. Atualize a página e confira os valores antes de pedir.');
-    const locationNote=input.guestLocation?'Localização informada pelo navegador: https://www.google.com/maps?q='+input.guestLocation.latitude.toFixed(6)+','+input.guestLocation.longitude.toFixed(6)+' (precisão aproximada: '+Math.round(input.guestLocation.accuracy)+' m)':'';
-    const orderNote=[input.note,locationNote].filter(Boolean).join(' | ');
+    const guestLocation=input.guest&&input.guestLocation?JSON.stringify(input.guestLocation):null;
     const id=crypto.randomUUID();const now=new Date().toISOString();
-    await database().prepare('INSERT INTO orders(public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING')
-      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,destination,input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,orderNote,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id).run();
+    await database().prepare('INSERT INTO orders(public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items,customer_id,guest_location) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING')
+      .bind(id,tokenHash,input.key,requestHash,now,now,customer.name,customer.phone,customer.email,destination,input.mode==='delivery'?(zone?.name??address!.neighborhood):'Retirada',input.mode,input.note,input.paymentMethod==='pix'?'awaiting_payment':'received',input.paymentMethod,'pending',priced.subtotal,fee,priced.subtotal+fee,JSON.stringify(priced.items),customer.id,guestLocation).run();
     order=await database().prepare('SELECT * FROM orders WHERE request_key=?').bind(input.key).first<Order>();
     if(!order||order.customer_id!==customer.id||!safeEqual(order.token_hash,tokenHash)||!safeEqual(order.request_hash,requestHash))throw new HttpError(409,'Pedido divergente. Atualize a sacola.');
   }
@@ -270,7 +270,7 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
             settings:{name:settings.name,address:settings.address,phone:settings.phone},
             order:{
               id:order.id,created_at:order.created_at,name:order.name,
-              mode:order.mode,note:order.note,status:order.status,
+              mode:order.mode,note:customerNote(order.note),status:order.status,
               phone:order.phone,address:delivery?order.address:undefined,neighborhood:delivery?order.neighborhood:undefined,
               payment_method:order.payment_method,payment_status:order.payment_status,
               subtotal:order.subtotal,delivery_fee:order.delivery_fee,total:order.total,
@@ -329,8 +329,8 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
         const kitchen=staff.role==='cozinha';
         const filter=kitchen?" AND status IN ('confirmed','preparing','ready')":'';
         const result=await database().prepare('SELECT * FROM orders WHERE created_at>=? AND created_at<?'+filter+' ORDER BY id DESC LIMIT 100 OFFSET ?').bind(...range,page*100).all<Order>();
-        if(kitchen)return json({orders:result.results.map(o=>({id:o.id,public_id:o.public_id,name:o.name.split(' ')[0],created_at:o.created_at,mode:o.mode,note:o.note,status:o.status,delivery_payment_confirmed:o.delivery_payment_confirmed,items:JSON.parse(o.items).map((item:any)=>({name:item.name,details:item.details,quantity:item.quantity}))})),hasMore:result.results.length===100});
-        return json({orders:result.results.map(o=>({...o,token_hash:undefined,request_hash:undefined,request_key:undefined,payment_data:undefined,items:JSON.parse(o.items)})),hasMore:result.results.length===100});
+        if(kitchen)return json({orders:result.results.map(o=>({id:o.id,public_id:o.public_id,name:o.name.split(' ')[0],created_at:o.created_at,mode:o.mode,note:customerNote(o.note),status:o.status,delivery_payment_confirmed:o.delivery_payment_confirmed,items:JSON.parse(o.items).map((item:any)=>({name:item.name,details:item.details,quantity:item.quantity}))})),hasMore:result.results.length===100});
+        return json({orders:result.results.map(o=>({...o,...staffOrderDetails(o.note,o.guest_location),token_hash:undefined,request_hash:undefined,request_key:undefined,payment_data:undefined,items:JSON.parse(o.items)})),hasMore:result.results.length===100});
       }
       if(path==='admin/customers'&&method==='GET'){
         const result=await database().prepare(`SELECT c.id,c.phone,c.name,c.email,
@@ -339,9 +339,13 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
           MAX(o.created_at) lastOrder,c.created_at registeredAt,1 registered
           FROM customers c LEFT JOIN orders o ON o.customer_id=c.id GROUP BY c.id
           UNION ALL
-          SELECT 'guest:'||phone id,phone,MAX(name) name,MAX(email) email,MAX(neighborhood) neighborhood,COUNT(*) orders,
-          COALESCE(SUM(CASE WHEN payment_status='paid' AND status<>'cancelled' THEN total ELSE 0 END),0) total,MAX(created_at) lastOrder,MIN(created_at) registeredAt,0 registered
-          FROM orders WHERE customer_id IS NULL GROUP BY phone ORDER BY registeredAt DESC LIMIT 500`).all();
+          SELECT 'guest:'||phone id,phone,name,email,neighborhood,orders,total,created_at lastOrder,registeredAt,0 registered
+          FROM (
+            SELECT phone,name,email,neighborhood,created_at,COUNT(*) OVER history orders,
+              SUM(CASE WHEN payment_status='paid' AND status<>'cancelled' THEN total ELSE 0 END) OVER history total,
+              MIN(created_at) OVER history registeredAt,ROW_NUMBER() OVER (history ORDER BY created_at DESC,id DESC) position
+            FROM orders WHERE customer_id IS NULL WINDOW history AS (PARTITION BY phone)
+          ) WHERE position=1 ORDER BY registeredAt DESC LIMIT 500`).all();
         return json({customers:result.results});
       }
       if(/^admin\/customers\/[a-f0-9-]{36}$/.test(path)&&method==='GET'){

@@ -1,7 +1,11 @@
 .flavor-options label.checked{background:#edf7ee;border-left:4px solid #277143;padding-left:9px}
 .flavor-options label.checked input{accent-color:#277143}
 .flavor-options label.unavailable{background:#f1f1ef;color:#777;cursor:not-allowed;opacity:.64}
-.flavor-options label.unavailable .flavor-art{filter:grayscale(1)}
+.flavor-options label.unavailable .flavor-visual{filter:grayscale(1)}
 .flavor-options label.unavailable input{cursor:not-allowed}
+.flavor-options:empty{display:none}
 .flavor-selected{display:inline-flex;align-items:center;gap:3px;margin:0 0 5px;color:#20703c;font-size:.8rem;font-weight:800}
 .flavor-limit-hint{padding:10px 12px;border-radius:8px;background:#f0f2ef;color:#4c5a4e;font-size:.85rem}
+.builder-selected-flavors{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.builder-selected-flavors button{display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:6px 10px;border:1px solid #c3dfc9;border-radius:18px;color:#20703c;background:#edf7ee;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
+.builder-selected-flavors svg{flex-shrink:0}

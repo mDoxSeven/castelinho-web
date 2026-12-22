@@ -35,8 +35,8 @@ export async function queueAutomaticPrints(){
     if(early||settings.autoReceipt&&o.status==='completed')enqueuePrint(o.id,'receipt',settings,'cupom:'+o.id);
   }
 }
-export async function processPrintQueue(){
-  const db=rawDatabase();const row=db.prepare("UPDATE print_jobs SET status='sending',updated_at=? WHERE id=(SELECT id FROM print_jobs WHERE status='pending' ORDER BY created_at,id LIMIT 1) AND status='pending' RETURNING *").get(new Date().toISOString()) as {id:string;order_id:number|null;kind:string;printer:string;width:58|80}|undefined;
+export async function processPrintQueue(print=windowsPrinter){
+  const db=rawDatabase();const row=db.prepare("UPDATE print_jobs SET status='sending',updated_at=? WHERE id=(SELECT id FROM print_jobs WHERE status='pending' ORDER BY created_at,id LIMIT 1) AND status='pending' RETURNING *").get(new Date().toISOString()) as {id:string;order_id:number|null;kind:string;automatic_key:string|null;printer:string;width:58|80}|undefined;
   if(!row)return;
   try{
     const settings=await getSettings();let lines:ReceiptLine[];let pixImage:string|null=null;
@@ -47,11 +47,15 @@ export async function processPrintQueue(){
     else{
       const order=db.prepare('SELECT * FROM orders WHERE id=?').get(row.order_id) as unknown as (Omit<ReceiptOrder,'items'>&{items:string;payment_data:string|null;delivery_payment_confirmed:number})|undefined;
       if(!order)throw new Error('Pedido não encontrado.');
+      if(row.automatic_key!==null&&order.status==='cancelled'){
+        db.prepare("UPDATE print_jobs SET status='cancelled',error='',updated_at=? WHERE id=?").run(new Date().toISOString(),row.id);
+        return;
+      }
       if(receiptNeedsPaymentConfirmation(order))throw new Error('Confirme a forma de pagamento antes de imprimir a entrega.');
       lines=receiptLines({...order,items:JSON.parse(order.items)},settings,row.width);
       pixImage=printablePixImage(order);
     }
-    await windowsPrinter('print',{printer:row.printer,lines,width:row.width,logo:resolve('public/logo-cupom.png'),pixImage});
+    await print('print',{printer:row.printer,lines,width:row.width,logo:resolve('public/logo-cupom.png'),pixImage});
     db.prepare("UPDATE print_jobs SET status='sent',error='',updated_at=? WHERE id=?").run(new Date().toISOString(),row.id);
   }catch(error){db.prepare("UPDATE print_jobs SET status='failed',error=?,updated_at=? WHERE id=?").run(error instanceof Error?error.message:'Falha de impressão.',new Date().toISOString(),row.id);}
 }

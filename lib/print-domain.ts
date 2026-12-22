@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {customerNote} from './order-location';
 import {formatMoney,orderStatusLabel,paymentLabels,type Settings} from './domain';
 export const printSettingsSchema=z.object({printer:z.string().trim().max(240),width:z.union([z.literal(58),z.literal(80)]),autoKitchen:z.boolean(),autoReceipt:z.boolean(),kitchenTrigger:z.enum(['received','confirmed'])}).strict();
 export const defaultPrintSettings:z.infer<typeof printSettingsSchema>={printer:'',width:80,autoKitchen:false,autoReceipt:false,kitchenTrigger:'received'};
@@ -16,7 +17,7 @@ export function printablePixImage(order:{status?:unknown;payment_method?:unknown
       &&Date.parse(expiresAt)>Date.now()?image:null;
   }catch{return null;}
 }
-export const printStatusLabels:Record<string,string>={pending:'Na fila',sending:'Enviando — confira a impressora',sent:'Enviado ao Windows',failed:'Falhou — confira antes de repetir'};
+export const printStatusLabels:Record<string,string>={pending:'Na fila',sending:'Enviando — confira a impressora',sent:'Enviado ao Windows',cancelled:'Cancelada — pedido cancelado',failed:'Falhou — confira antes de repetir'};
 const receiptText=(value:unknown)=>String(value??'').normalize('NFC').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g,'');
 export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'address'|'phone'>,width:58|80){
   const columns=width===58?32:48;const lines:ReceiptLine[]=[];
@@ -78,7 +79,8 @@ export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'a
     if(item.total!=null)amount('Valor',item.total);
     rule();
   }
-  if(order.note){line('OBSERVAÇÕES','strong');line(order.note);rule();}
+  const note=customerNote(order.note);
+  if(note){line('OBSERVAÇÕES','strong');line(note);rule();}
   amount('Itens',order.subtotal??0);
   if(delivery)amount('Taxa de entrega',order.delivery_fee??0);
   if(order.payment_method==='credit')amount('Crédito +5%',total-(order.subtotal??0)-(order.delivery_fee??0));

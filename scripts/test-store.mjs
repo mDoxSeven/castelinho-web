@@ -13,8 +13,8 @@ process.env.DATABASE_PATH=join(temporary,'test.sqlite');process.env.APP_URL='htt
 process.env.BETTER_AUTH_SECRET=randomBytes(32).toString('hex');
 delete process.env.MP_ACCESS_TOKEN;delete process.env.MP_WEBHOOK_SECRET;delete process.env.CASTELINHO_PREVIEW;delete process.env.INTEGRATIONS_KEY;delete process.env.GOOGLE_CLIENT_ID;delete process.env.GOOGLE_CLIENT_SECRET;delete process.env.RESEND_API_KEY;delete process.env.CUSTOMER_EMAIL_FROM;
 runMigrations();mkdirSync('outputs/tests',{recursive:true});
-await build({stdin:{contents:"export * as routes from './app/api/[...path]/route';export * as authentication from './app/api/customer-auth/[...all]/route';export * as domain from './lib/domain';export * as staffAuthentication from './app/api/staff-auth/[...all]/route';export {createStaff} from './lib/staff-repository';export {rawDatabase} from './lib/database';export {receiptLines} from './lib/print-domain';export {queueAutomaticPrints} from './lib/printing';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile:'outputs/tests/server.mjs'});
-const {routes,authentication,staffAuthentication,createStaff,domain,rawDatabase,receiptLines,queueAutomaticPrints}=await import(pathToFileURL(resolve('outputs/tests/server.mjs')).href);
+await build({stdin:{contents:"export * as reverse from './app/api/location/reverse/route';export * as routes from './app/api/[...path]/route';export * as authentication from './app/api/customer-auth/[...all]/route';export * as domain from './lib/domain';export * as staffAuthentication from './app/api/staff-auth/[...all]/route';export {createStaff} from './lib/staff-repository';export {rawDatabase} from './lib/database';export {receiptLines} from './lib/print-domain';export {queueAutomaticPrints,processPrintQueue,enqueuePrint} from './lib/printing';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',packages:'external',outfile:'outputs/tests/server.mjs'});
+const {reverse,routes,authentication,staffAuthentication,createStaff,domain,rawDatabase,receiptLines,queueAutomaticPrints,processPrintQueue,enqueuePrint}=await import(pathToFileURL(resolve('outputs/tests/server.mjs')).href);
 const origin='http://localhost:3000';const alice={cookies:new Map()},bob={cookies:new Map()},anonymous={cookies:new Map()},manager={cookies:new Map()},attendant={cookies:new Map()},cook={cookies:new Map()};
 const password='Teste-12-caracteres-seguro';
 async function call(path,method='GET',value,jar=anonymous,extra={}){
@@ -443,7 +443,7 @@ test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedi
   const people=()=>db.prepare('SELECT count(*) n FROM customers').get().n;
   const before=people();
   const make=()=>({guest:true,guestLocation:{latitude:-11.27,longitude:-37.80,accuracy:25},key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Visitante Teste',phone:'11999999999',address:'',zoneId:null,mode:'pickup',paymentMethod:'cash',note:'',consent:true,expectedTotal:5000,items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}]});
-  const pickup=make();
+  const pickup={...make(),note:'Sem cebola | massa fina'};
   assert.equal((await call('orders','POST',{...make(),guestLocation:undefined})).status,400);
   const response=await call('orders','POST',pickup);
   assert.equal(response.status,201,await response.clone().text());
@@ -451,7 +451,33 @@ test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedi
   assert.equal((await (await call('orders','POST',pickup)).json()).id,order.id);
   assert.equal((await call('orders','POST',{...pickup,token:make().token})).status,409);
   const row=db.prepare('SELECT * FROM orders WHERE public_id=?').get(order.id);
-  assert.equal(row.customer_id,null);assert.equal(row.email,'');assert.equal(row.name,pickup.name);assert.match(row.note,/google.com\/maps\?q=-11.270000,-37.800000/);
+  assert.equal(row.customer_id,null);assert.equal(row.email,'');assert.equal(row.name,pickup.name);assert.equal(row.note,pickup.note);
+  assert.deepEqual(JSON.parse(row.guest_location),pickup.guestLocation);
+  assert.equal('guest_location' in order,false);
+  const kitchen={cookies:new Map()},email='cozinha-privacidade@example.test';
+  await createStaff(new Request(origin+'/api/staff-auth/sign-in/email',{headers:{Origin:origin}}),{name:'Cozinha QA',email,password,role:'cozinha'});
+  assert.equal((await call('staff-auth/sign-in/email','POST',{email,password},kitchen)).status,200);
+  const fromPanel=async jar=>(await (await call('admin/orders','GET',undefined,jar)).json()).orders.find(o=>o.public_id===order.id);
+  const checkPrivacy=async()=>{
+    const admin=await fromPanel(manager);
+    assert.deepEqual(admin.guest_location,pickup.guestLocation);
+    assert.equal(admin.note,pickup.note);
+    const cook=await fromPanel(kitchen);
+    const receipt=(await (await call('admin/'+path+'/receipt','GET',undefined,attendant)).json()).order;
+    for(const value of [cook,receipt]){
+      assert.equal(value.note,pickup.note);
+      assert.equal('guest_location' in value,false);
+      assert.doesNotMatch(JSON.stringify(value),/google\.com\/maps|-11\.27/);
+    }
+  };
+  const legacyNote=pickup.note+' | Localização informada pelo navegador: https://www.google.com/maps?q=-11.270000,-37.800000 (precisão aproximada: 25 m)';
+  db.prepare("UPDATE orders SET status='confirmed' WHERE public_id=?").run(order.id);
+  await checkPrivacy();
+  db.prepare('UPDATE orders SET note=?,guest_location=NULL WHERE public_id=?').run(legacyNote,order.id);
+  await checkPrivacy();
+  const lines=receiptLines({...row,note:legacyNote,items:JSON.parse(row.items)},domain.defaultSettings,80).map(line=>line.text).join(' ');
+  assert.match(lines,/Sem cebola/);
+  assert.doesNotMatch(lines,/google\.com|Localização|-11\.27/);
   const headers={'x-order-token':pickup.token},bad={'x-order-token':make().token};
   assert.equal((await call(path,'GET',undefined,anonymous,headers)).status,200);
   assert.equal((await call(path,'GET',undefined,bob,bad)).status,404);
@@ -501,10 +527,81 @@ test('Pix de visitante usa o e-mail da cobrança e exige a chave para consultar'
     assert.equal(response.status,201,await response.clone().text());
     const order=await response.json();
     assert.equal(order.pix.code,'teste');
+    const track=async()=>(await call('orders/'+order.id,'GET',undefined,anonymous,{Origin:site,'x-order-token':input.token})).json();
+    const change=db.prepare('UPDATE orders SET status=?,payment_data=? WHERE public_id=?');
+    change.run('cancelled',JSON.stringify(order.pix),order.id);
+    assert.equal((await track()).pix,null);
+    change.run('awaiting_payment',JSON.stringify({...order.pix,expiresAt:'2020-01-01T00:00:00Z'}),order.id);
+    const expired=await track();
+    assert.equal(expired.pix,null);
+    assert.equal(expired.pixExpired,true);
+    // Uma confirmação atrasada ainda deve ser recebida após o código vencer.
     const refresh='orders/'+order.id+'/refresh-payment';
     assert.equal((await call(refresh,'POST',{},anonymous,{Origin:site})).status,404);
     const paid=await call(refresh,'POST',{},anonymous,{Origin:site,'x-order-token':input.token});
     assert.equal((await paid.json()).paymentStatus,'paid');
+    assert.equal((await track()).pix,null);
   }finally{globalThis.fetch=original;process.env.APP_URL=origin;update.run(previous);}
+});
+function insertGuestOrder({phone,name,email,neighborhood,createdAt,status='completed',payment='paid'}){
+  return rawDatabase().prepare(`INSERT INTO orders
+    (public_id,token_hash,request_key,request_hash,created_at,updated_at,name,phone,email,address,neighborhood,mode,note,status,payment_method,payment_status,subtotal,delivery_fee,total,items)
+    VALUES (?,'teste',?,'teste',?,?,?,?,?,'Rua QA, 12',?,'delivery','',?,'cash',?,5000,500,5500,'[]')`)
+    .run(crypto.randomUUID(),crypto.randomUUID(),createdAt,createdAt,name,phone,email,neighborhood,status,payment).lastInsertRowid;
+}
+test('clientes visitantes exibem o último pedido do telefone e preservam os totais do histórico',async()=>{
+  const db=rawDatabase(),phone='79911110001',first='2025-01-01T12:00:00.000Z',last='2025-01-02T12:00:00.000Z';
+  db.exec('SAVEPOINT guest_history');
+  try{
+    insertGuestOrder({phone,name:'Zilda QA',email:'zilda@example.test',neighborhood:'Vila Nova',createdAt:first});
+    insertGuestOrder({phone,name:'Carla QA',email:'carla@example.test',neighborhood:'Sul',createdAt:first,status:'confirmed',payment:'pending'});
+    insertGuestOrder({phone,name:'Bruna QA',email:'bruna@example.test',neighborhood:'Zona Sul',createdAt:last,status:'cancelled'});
+    insertGuestOrder({phone,name:'Ana QA',email:'ana.qa@example.test',neighborhood:'Centro',createdAt:last});
+    const response=await call('admin/customers','GET',undefined,manager);
+    assert.equal(response.status,200);
+    const matches=(await response.json()).customers.filter(c=>c.id==='guest:'+phone);
+    assert.deepEqual(matches,[{id:'guest:'+phone,phone,name:'Ana QA',email:'ana.qa@example.test',neighborhood:'Centro',
+      orders:4,total:11000,lastOrder:last,registeredAt:first,registered:0}]);
+  }finally{db.exec('ROLLBACK TO guest_history; RELEASE guest_history');}
+});
+test('cancelar depois de enfileirar impede o cupom automático e preserva a reimpressão manual',async()=>{
+  const db=rawDatabase(),settings={printer:'Impressora simulada QA',width:80},prints=[];
+  const print=async(action,payload)=>prints.push({action,payload});
+  const jobStatus=id=>db.prepare('SELECT status FROM print_jobs WHERE id=?').get(id).status;
+  db.exec('SAVEPOINT cancelled_print');
+  try{
+    db.exec("UPDATE print_jobs SET status='sent' WHERE status='pending'");
+    const id=insertGuestOrder({phone:'79911110002',name:'Cliente QA',email:'cliente@example.test',neighborhood:'Centro',createdAt:'2025-01-02T12:00:00.000Z',status:'confirmed'});
+    const automatic=enqueuePrint(id,'receipt',settings,'cupom:'+id);
+    db.prepare("UPDATE orders SET status='cancelled' WHERE id=?").run(id);
+    await processPrintQueue(print);
+    assert.equal(prints.length,0);
+    assert.equal(jobStatus(automatic),'cancelled');
+    const manual=enqueuePrint(id,'receipt',settings);
+    await processPrintQueue(print);
+    assert.equal(jobStatus(manual),'sent');
+    assert.equal(prints.length,1);
+    assert.equal(prints[0].action,'print');
+    assert.ok(prints[0].payload.lines.some(line=>/cancelado/i.test(line.text)));
+  }finally{db.exec('ROLLBACK TO cancelled_print; RELEASE cancelled_print');}
+});
+test('a consulta de endereço rejeita coordenadas ausentes e não confunde zero com campo vazio',async()=>{
+  const original=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;return Response.json({address:{road:'Rua de teste'}});};
+  try{
+    const lookup=query=>reverse.GET(new Request(origin+'/api/location/reverse?'+query));
+    for(const query of ['','lat=0','lon=0','lat=&lon=0','lat=1&lon=%20','lat=91&lon=0','lat=0&lon=181']){
+      assert.equal((await lookup(query)).status,400,query);
+    }
+    assert.equal(calls,0);
+    for(let i=0;i<2;i++){
+      const result=await lookup('lat=0&lon=0');
+      assert.equal(result.status,200);
+      assert.match(result.headers.get('cache-control'),/no-store/);
+      assert.equal((await result.json()).address.road,'Rua de teste');
+    }
+    assert.equal(calls,1);
+  }finally{globalThis.fetch=original;}
 });
 test.after(()=>{rawDatabase().close();for(const name of readdirSync(temporary)){try{unlinkSync(join(temporary,name));}catch{}}try{rmdirSync(temporary);}catch{}});

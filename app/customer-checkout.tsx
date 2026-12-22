@@ -14,48 +14,85 @@ import type {SavedOrder} from './ordering';
 
 const returnLink='/conta?voltar='+encodeURIComponent('/?checkout=1');
 const randomToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,'0')).join('');
+type GuestLocation={latitude:number;longitude:number;accuracy:number};
+const blankAddress={street:'',number:'',neighborhood:'',complement:'',reference:'',zoneId:''};
+const manualAddress='Localização recebida. Não foi possível identificar o endereço. Confira os dados ou preencha o endereço manualmente.';
+function readLocation(signal:AbortSignal){
+  return new Promise<GuestLocation>((resolve,reject)=>{
+    if(!navigator.geolocation){reject(new Error('Este navegador não oferece localização.'));return;}
+    const unavailable='Não foi possível obter sua localização agora. Confira o GPS e tente novamente.';
+    signal.addEventListener('abort',()=>reject(new Error(unavailable)),{once:true});
+    navigator.geolocation.getCurrentPosition(
+      ({coords})=>resolve({latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy}),
+      error=>reject(new Error(error.code===1?'Permissão de localização recusada. Ative a localização nas configurações do navegador e tente novamente.':unavailable)),
+      {enableHighAccuracy:true,timeout:15000,maximumAge:0},
+    );
+  });
+}
+function mapText(...values:unknown[]){
+  return values.find((value):value is string=>typeof value==='string'&&Boolean(value.trim()))?.trim()??'';
+}
 export function Checkout({store,cart,promoDrink,subtotal,onClose,onSuccess}:{store:Store;cart:CartItem[];promoDrink:PromoChoice;subtotal:number;onClose:()=>void;onSuccess:(order:any,credentials:SavedOrder)=>void}){
   const {settings}=store;const [account,setAccount]=useState<CustomerAccount|null>(null),[loading,setLoading]=useState(true),[mode,setMode]=useState(settings.pickupEnabled?'pickup':'delivery'),[addressId,setAddress]=useState(''),[payment,setPayment]=useState(store.pixAvailable?'pix':'cash'),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [addingAddress,setAddingAddress]=useState(false);
-  const [guestLocation,setGuestLocation]=useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
-  const [locationBusy,setLocationBusy]=useState(false);
-  const [locationMessage,setLocationMessage]=useState('');
-  const [locationInfo,setLocationInfo]=useState(false);
-  function askLocation():Promise<{latitude:number;longitude:number;accuracy:number}>{
-    setLocationBusy(true);setLocationMessage('');
-    return new Promise<{latitude:number;longitude:number;accuracy:number}>((resolve,reject)=>{
-      if(!navigator.geolocation){reject(new Error('Este navegador não oferece localização.'));return;}
-      navigator.geolocation.getCurrentPosition(
-        position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy}),
-        error=>reject(new Error(error.code===1?'Permissão de localização recusada. Ative a localização nas configurações do navegador e tente novamente.':'Não foi possível obter sua localização agora. Confira o GPS e tente novamente.')),
-        {enableHighAccuracy:true,timeout:15000,maximumAge:0},
-      );
-    }).then(location=>{setGuestLocation(location);setLocationMessage('Localização recebida. Confira os dados do endereço antes de pedir.');return location;})
-      .catch(error=>{setLocationInfo(true);setLocationMessage((error as Error).message);throw error;})
-      .finally(()=>setLocationBusy(false));
-  }
-  async function fillFromLocation(){
-    let location;try{location=await askLocation();}catch{return;}
-    try{
-      const response=await fetch('/api/location/reverse?lat='+location.latitude+'&lon='+location.longitude);
-      if(!response.ok)throw Error('Busca de endereço indisponível.');
-      const data=await response.json(),address=data.address??{};
-      const fields:{[name:string]:string}={street:address.road??address.pedestrian??address.residential??'',number:address.house_number??'',neighborhood:address.suburb??address.neighbourhood??address.city_district??''};
-      const form=document.getElementById('send-order') as HTMLFormElement|null;
-      for(const [name,value] of Object.entries(fields)){if(!value)continue;const input=form?.elements.namedItem(name);if(input instanceof HTMLInputElement)input.value=value;}
-      const matching=settings.zones.find(zone=>zone.active&&normalizeNeighborhood(zone.name)===normalizeNeighborhood(fields.neighborhood));
-      if(matching)setGuestZone(matching.id);
-      setLocationMessage('Endereço sugerido pela localização. Confirme rua, número e bairro antes de pedir. Dados de mapa: © OpenStreetMap.');
-    }catch{setLocationMessage('Localização recebida. Preencha o endereço manualmente.');}
-  }
   const [memory,setMemory]=useState(readGuestDetails);
   const guest=memory||null;
   const [remember,setRemember]=useState(memory!==false);
-  const [guestZone,setGuestZone]=useState(()=>{
-    const address=guest?.address;
-    if(!address)return '';
-    return settings.zones.find(z=>z.active&&normalizeNeighborhood(z.name)===normalizeNeighborhood(address.neighborhood))?.id??'';
-  });
+  function matchingZone(neighborhood:string){
+    return settings.zones.find(z=>z.active&&normalizeNeighborhood(z.name)===normalizeNeighborhood(neighborhood))?.id??'';
+  }
+  const [addressDraft,setAddressDraft]=useState(()=>({
+    ...blankAddress,...guest?.address,zoneId:matchingZone(guest?.address?.neighborhood??''),
+  }));
+  const [guestLocation,setGuestLocation]=useState<GuestLocation|null>(null);
+  const [locationBusy,setLocationBusy]=useState(false);
+  const [locationMessage,setLocationMessage]=useState('');
+  const [locationInfo,setLocationInfo]=useState(false);
+  const locationRequest=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{locationRequest.current?.abort();locationRequest.current=null;},[]);
+  function forgetGuest(){
+    setMemory(false);setRemember(false);setAddressDraft(blankAddress);
+    setGuestLocation(null);setLocationMessage('');setLocationInfo(false);
+  }
+  async function fillFromLocation(location:GuestLocation,signal:AbortSignal){
+    try{
+      const response=await fetch('/api/location/reverse?lat='+location.latitude+'&lon='+location.longitude,{signal});
+      if(!response.ok)throw Error('Busca de endereço indisponível.');
+      const address=(await response.json())?.address;
+      if(signal.aborted)return;
+      const street=mapText(address?.road,address?.pedestrian,address?.residential);
+      const neighborhood=mapText(address?.suburb,address?.neighbourhood,address?.city_district);
+      if(!street&&!neighborhood){setLocationMessage(manualAddress);return;}
+      // Uma sugestão parcial também substitui o endereço inteiro e a taxa anterior.
+      setAddressDraft({...blankAddress,street,neighborhood,number:mapText(address?.house_number),zoneId:matchingZone(neighborhood)});
+      setLocationMessage('Endereço sugerido pela localização. Confirme rua, número e bairro antes de pedir. Dados de mapa: © OpenStreetMap.');
+    }catch{if(!signal.aborted)setLocationMessage(manualAddress);}
+  }
+  async function askLocation(fillAddress=false){
+    if(locationRequest.current)return null;
+    const request=new AbortController();
+    locationRequest.current=request;
+    setGuestLocation(null);setLocationBusy(true);setLocationMessage('');setLocationInfo(false);
+    let timer=window.setTimeout(()=>request.abort(),15000);
+    try{
+      const location=await readLocation(request.signal);
+      window.clearTimeout(timer);
+      if(request.signal.aborted)return null;
+      setGuestLocation(location);
+      if(fillAddress){
+        timer=window.setTimeout(()=>request.abort(),10000);
+        await fillFromLocation(location,request.signal);
+        if(request.signal.aborted&&locationRequest.current===request)setLocationMessage(manualAddress);
+      }else setLocationMessage('Localização recebida. Confira os dados do endereço antes de pedir.');
+      return location;
+    }catch(error){
+      if(locationRequest.current===request){setLocationInfo(true);setLocationMessage((error as Error).message);}
+      return null;
+    }finally{
+      window.clearTimeout(timer);
+      if(locationRequest.current===request){locationRequest.current=null;setLocationBusy(false);}
+    }
+  }
   const hasDeliveryZones=settings.zones.some(zone=>zone.active);
   function addressSaved(address:CustomerAddress){
     setAccount(current=>current&&({...current,addresses:[...current.addresses.map(item=>address.isDefault?{...item,isDefault:false}:item),address]}));
@@ -68,18 +105,18 @@ export function Checkout({store,cart,promoDrink,subtotal,onClose,onSuccess}:{sto
   const selected=account?.addresses.find(a=>a.id===addressId);
   function zoneFor(address:CustomerAddress|undefined){return address?settings.zones.find(zone=>zone.active&&(address.zoneId?zone.id===address.zoneId:normalizeNeighborhood(zone.name)===normalizeNeighborhood(address.neighborhood))):undefined;}
   const customer=account?.customer;
-  const zone=customer?zoneFor(selected):settings.zones.find(z=>z.active&&z.id===guestZone);
+  const zone=customer?zoneFor(selected):settings.zones.find(z=>z.active&&z.id===addressDraft.zoneId);
   const deliveryReady=(!customer||Boolean(selected))&&(!hasDeliveryZones||Boolean(zone));
   const total=subtotal+(mode==='delivery'?(zone?.fee??0):0);
   async function submit(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(busy||!account||mode==='delivery'&&(!deliveryReady||addingAddress))return;const values=new FormData(event.currentTarget);setBusy(true);setError('');
+    event.preventDefault();if(busy||locationBusy||locationRequest.current||!account||mode==='delivery'&&(!deliveryReady||addingAddress))return;const values=new FormData(event.currentTarget);setBusy(true);setError('');
     const field=(key:string)=>String(values.get(key)??'').trim();
     const guestAddress=!customer&&mode==='delivery'?{
       street:field('street'),number:field('number'),complement:field('complement'),reference:field('reference'),
       neighborhood:zone?.name??field('neighborhood'),zoneId:zone?.id??null,
     }:undefined;
     let location=guestLocation;
-    if(!customer&&!location){try{location=await askLocation();}catch{setBusy(false);return;}}
+    if(!customer&&!location){location=await askLocation();if(!location){setBusy(false);return;}}
     const phone=customer?.phone??field('phone').replace(/\D/g,'');
     if(!/^\d{10,11}$/.test(phone)){setBusy(false);setError('Informe o telefone com DDD.');return;}
     const payload={guest:!customer,guestLocation:!customer?location:undefined,guestAddress,name:customer?.name??field('name'),phone,email:customer?.email??field('email'),cpf:payment==='pix'?String(values.get('cpf')).replace(/\D/g,''):undefined,address:'',addressId:customer&&mode==='delivery'?addressId:null,zoneId:mode==='delivery'?zone?.id??null:null,mode,paymentMethod:payment,note:String(values.get('note')??''),items:cart,promoDrink,expectedTotal:total,consent:values.get('consent')==='on'};
@@ -99,23 +136,26 @@ export function Checkout({store,cart,promoDrink,subtotal,onClose,onSuccess}:{sto
           <label>Telefone com DDD<input form="send-order" name="phone" defaultValue={guest?.phone??""} type="tel" autoComplete="tel" required maxLength={20} placeholder="(79) 99999-9999"/></label>
         </div>
         <label className="checkbox-label"><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}/>Lembrar meus dados neste navegador</label>
-        <ForgetGuestDetails disabled={busy} onForget={()=>{setMemory(false);setRemember(false);setGuestZone('');}}/>
-      </>}<h3>Como você quer receber?</h3><div className="segmented">{settings.pickupEnabled&&<button type="button" className={mode==='pickup'?'selected':''} onClick={()=>setMode('pickup')}><FoodIcon name="bag" size={25}/>Retirar</button>}<button type="button" className={mode==='delivery'?'selected':''} onClick={()=>setMode('delivery')}><FoodIcon name="delivery" size={27}/>Entrega</button></div>{mode==='pickup'&&<div className="notice"><FoodIcon name="pin" size={24}/>{settings.address}</div>}{customer&&mode==='delivery'&&<><h3>Escolha seu endereço</h3><div className="checkout-address-options">{account.addresses.map(address=>{const deliveryZone=zoneFor(address);return <label className={'checkout-address-option '+(addressId===address.id?'selected':'')} key={address.id}><input type="radio" name="addressChoice" checked={addressId===address.id} disabled={hasDeliveryZones&&!deliveryZone} onChange={()=>setAddress(address.id)}/><span><b>{address.label}{address.isDefault?' · Principal':''}</b><small>{formatAddress(address)}</small><strong>{deliveryZone?'Entrega: '+money(deliveryZone.fee):hasDeliveryZones?'Bairro sem entrega disponível no momento':'Entrega: '+money(0)}</strong></span></label>;})}</div>
+        <ForgetGuestDetails disabled={busy||locationBusy} onForget={forgetGuest}/>
+      </>}<h3>Como você quer receber?</h3><div className="segmented">{settings.pickupEnabled&&<button type="button" className={mode==='pickup'?'selected':''} disabled={busy||locationBusy} onClick={()=>setMode('pickup')}><FoodIcon name="bag" size={25}/>Retirar</button>}<button type="button" className={mode==='delivery'?'selected':''} disabled={busy||locationBusy} onClick={()=>setMode('delivery')}><FoodIcon name="delivery" size={27}/>Entrega</button></div>{mode==='pickup'&&<div className="notice"><FoodIcon name="pin" size={24}/>{settings.address}</div>}{customer&&mode==='delivery'&&<><h3>Escolha seu endereço</h3><div className="checkout-address-options">{account.addresses.map(address=>{const deliveryZone=zoneFor(address);return <label className={'checkout-address-option '+(addressId===address.id?'selected':'')} key={address.id}><input type="radio" name="addressChoice" checked={addressId===address.id} disabled={hasDeliveryZones&&!deliveryZone} onChange={()=>setAddress(address.id)}/><span><b>{address.label}{address.isDefault?' · Principal':''}</b><small>{formatAddress(address)}</small><strong>{deliveryZone?'Entrega: '+money(deliveryZone.fee):hasDeliveryZones?'Bairro sem entrega disponível no momento':'Entrega: '+money(0)}</strong></span></label>;})}</div>
       {account.addresses.length>0&&<button type="button" className="checkout-address-link text-button" disabled={account.addresses.length>=8||busy} onClick={()=>setAddingAddress(value=>!value)}><LuPlus size={18}/>{addingAddress?'Cancelar novo endereço':'Adicionar novo endereço'}</button>}
       {(!account.addresses.length||addingAddress)&&<AddressForm initial={null} zones={settings.zones} onSave={addressSaved}/>}</>}
       <form id="send-order" onSubmit={submit} className="checkout-form">
         {!customer&&mode==='delivery'&&<>
-          <h3>Endereço de entrega</h3><button type="button" className="btn secondary" disabled={locationBusy||busy} onClick={fillFromLocation}>{locationBusy?'Buscando localização…':'Usar minha localização'}</button>{locationMessage&&<p role="status">{locationMessage}</p>}
-          {hasDeliveryZones?<label>Bairro<select name="zone" required value={guestZone} onChange={e=>setGuestZone(e.target.value)}>
+          <h3>Endereço de entrega</h3><button type="button" className="btn secondary" disabled={locationBusy||busy} onClick={()=>void askLocation(true)}>{locationBusy?'Buscando localização…':'Usar minha localização'}</button>{locationMessage&&<p role="status">{locationMessage}</p>}
+          {hasDeliveryZones?<label>Bairro<select name="zone" required disabled={busy||locationBusy} value={addressDraft.zoneId} onChange={e=>{
+            const selected=settings.zones.find(z=>z.active&&z.id===e.target.value);
+            setAddressDraft({...addressDraft,zoneId:selected?.id??'',neighborhood:selected?.name??''});
+          }}>
             <option value="">Selecione o bairro</option>
             {settings.zones.filter(z=>z.active).map(z=><option key={z.id} value={z.id}>{z.name} · {money(z.fee)}</option>)}
-          </select></label>:<label>Bairro<input name="neighborhood" defaultValue={guest?.address?.neighborhood??""} key={guest?"saved-neighborhood":"blank-neighborhood"} autoComplete="address-level3" required minLength={2} maxLength={120}/></label>}
+          </select></label>:<label>Bairro<input name="neighborhood" disabled={busy||locationBusy} value={addressDraft.neighborhood} onChange={e=>setAddressDraft({...addressDraft,neighborhood:e.target.value})} autoComplete="address-level3" required minLength={2} maxLength={120}/></label>}
           <div className="form-grid">
-            <label>Rua ou avenida<input name="street" defaultValue={guest?.address?.street??""} key={guest?"saved-street":"blank-street"} autoComplete="address-line1" required minLength={2} maxLength={160}/></label>
-            <label>Número<input name="number" defaultValue={guest?.address?.number??""} key={guest?"saved-number":"blank-number"} required maxLength={20} placeholder="Número ou S/N"/></label>
+            <label>Rua ou avenida<input name="street" disabled={busy||locationBusy} value={addressDraft.street} onChange={e=>setAddressDraft({...addressDraft,street:e.target.value})} autoComplete="address-line1" required minLength={2} maxLength={160}/></label>
+            <label>Número<input name="number" disabled={busy||locationBusy} value={addressDraft.number} onChange={e=>setAddressDraft({...addressDraft,number:e.target.value})} required maxLength={20} placeholder="Número ou S/N"/></label>
           </div>
-          <label>Complemento (opcional)<input name="complement" defaultValue={guest?.address?.complement??""} key={guest?"saved-complement":"blank-complement"} autoComplete="address-line2" maxLength={120} placeholder="Apartamento, bloco, casa…"/></label>
-          <label>Ponto de referência (opcional)<input name="reference" defaultValue={guest?.address?.reference??""} key={guest?"saved-reference":"blank-reference"} maxLength={200}/></label>
+          <label>Complemento (opcional)<input name="complement" disabled={busy||locationBusy} value={addressDraft.complement} onChange={e=>setAddressDraft({...addressDraft,complement:e.target.value})} autoComplete="address-line2" maxLength={120} placeholder="Apartamento, bloco, casa…"/></label>
+          <label>Ponto de referência (opcional)<input name="reference" disabled={busy||locationBusy} value={addressDraft.reference} onChange={e=>setAddressDraft({...addressDraft,reference:e.target.value})} maxLength={200}/></label>
         </>}
-        <h3>Pagamento</h3><div className="payment-options">{store.pixAvailable&&<label><input type="radio" name="payment" checked={payment==='pix'} onChange={()=>setPayment('pix')}/>Pix · Mercado Pago<small>Confirmação automática</small></label>}{settings.cashEnabled&&<label><input type="radio" name="payment" checked={payment==='cash'} onChange={()=>setPayment('cash')}/>Dinheiro na {mode==='pickup'?'retirada':'entrega'}<small>Pagamento confirmado pela pizzaria</small></label>}</div>{!customer&&payment==='pix'&&<label>E-mail para o Pix<input name="email" defaultValue={guest?.email??""} key={guest?"saved-email":"blank-email"} type="email" autoComplete="email" required maxLength={180}/></label>}{payment==='pix'&&<label>CPF do pagador<input name="cpf" inputMode="numeric" required minLength={11} maxLength={14} placeholder="Apenas para a cobrança Pix"/></label>}<label>Observações<textarea name="note" maxLength={500} placeholder="Algum detalhe para o atendimento?" rows={2}/></label><label className="checkbox-label"><input name="consent" type="checkbox" required/>Confirmo os dados e autorizo seu uso para atender e entregar este pedido.</label><div className="checkout-total"><div><span>Itens</span><b>{money(subtotal-(promoDrink==='coca'?300:0))}</b></div>{promoDrink!=='sem'&&<div><span>{promoDrink==='coca'?'Coca-Cola 1 L · Promoção':'Guaraná 1 L'}</span><b>{promoDrink==='coca'?'+ R$ 3,00':'Grátis'}</b></div>}<div><span>Entrega</span><b>{mode==='pickup'?'Retirada no balcão':deliveryReady?money(zone?.fee??0):'Escolha um endereço atendido'}</b></div><div className="total-row"><span>Total</span><strong>{money(total)}</strong></div></div>{error&&<p className="form-error" role="alert">{error}</p>}<button className="btn primary full" disabled={busy||payment==='cash'&&!settings.cashEnabled||mode==='delivery'&&(!deliveryReady||addingAddress)||subtotal<settings.minimumOrder}>{busy?<LuLoaderCircle className="spin" size={18}/>:<LuCheck size={18}/>} {busy?'Enviando pedido…':payment==='pix'?'Gerar Pix e enviar pedido':'Enviar pedido'}</button>{subtotal<settings.minimumOrder&&<p className="form-error">Pedido mínimo: {money(settings.minimumOrder)}</p>}{!customer&&<small>Acompanhe o último pedido e converse com a pizzaria neste navegador em “Meu pedido”.</small>}<small>Previsão de atendimento: {settings.estimatedMinutes} minutos.</small></form>{!customer&&locationInfo&&<div className="location-info-backdrop" role="dialog" aria-modal="true" aria-label="Localização necessária"><div className="location-info"><h3>Precisamos da sua localização</h3><p>Ela ajuda a pizzaria a confirmar o pedido sem login e a entrega. Ative a localização para este site nas configurações do navegador e tente novamente.</p><p>{locationMessage}</p><button type="button" className="btn primary full" onClick={()=>setLocationInfo(false)}>Entendi</button></div></div>}</div>}</Modal>;
+        <h3>Pagamento</h3><div className="payment-options">{store.pixAvailable&&<label><input type="radio" name="payment" checked={payment==='pix'} onChange={()=>setPayment('pix')}/>Pix · Mercado Pago<small>Confirmação automática</small></label>}{settings.cashEnabled&&<label><input type="radio" name="payment" checked={payment==='cash'} onChange={()=>setPayment('cash')}/>Dinheiro na {mode==='pickup'?'retirada':'entrega'}<small>Pagamento confirmado pela pizzaria</small></label>}</div>{!customer&&payment==='pix'&&<label>E-mail para o Pix<input name="email" defaultValue={guest?.email??""} key={guest?"saved-email":"blank-email"} type="email" autoComplete="email" required maxLength={180}/></label>}{payment==='pix'&&<label>CPF do pagador<input name="cpf" inputMode="numeric" required minLength={11} maxLength={14} placeholder="Apenas para a cobrança Pix"/></label>}<label>Observações<textarea name="note" maxLength={500} placeholder="Algum detalhe para o atendimento?" rows={2}/></label><label className="checkbox-label"><input name="consent" type="checkbox" required/>Confirmo os dados e autorizo seu uso para atender e entregar este pedido.</label><div className="checkout-total"><div><span>Itens</span><b>{money(subtotal-(promoDrink==='coca'?300:0))}</b></div>{promoDrink!=='sem'&&<div><span>{promoDrink==='coca'?'Coca-Cola 1 L · Promoção':'Guaraná 1 L'}</span><b>{promoDrink==='coca'?'+ R$ 3,00':'Grátis'}</b></div>}<div><span>Entrega</span><b>{mode==='pickup'?'Retirada no balcão':deliveryReady?money(zone?.fee??0):'Escolha um endereço atendido'}</b></div><div className="total-row"><span>Total</span><strong>{money(total)}</strong></div></div>{error&&<p className="form-error" role="alert">{error}</p>}<button className="btn primary full" disabled={busy||locationBusy||payment==='cash'&&!settings.cashEnabled||mode==='delivery'&&(!deliveryReady||addingAddress)||subtotal<settings.minimumOrder}>{busy?<LuLoaderCircle className="spin" size={18}/>:<LuCheck size={18}/>} {busy?'Enviando pedido…':payment==='pix'?'Gerar Pix e enviar pedido':'Enviar pedido'}</button>{subtotal<settings.minimumOrder&&<p className="form-error">Pedido mínimo: {money(settings.minimumOrder)}</p>}{!customer&&<small>Acompanhe o último pedido e converse com a pizzaria neste navegador em “Meu pedido”.</small>}<small>Previsão de atendimento: {settings.estimatedMinutes} minutos.</small></form>{!customer&&locationInfo&&<div className="location-info-backdrop" role="dialog" aria-modal="true" aria-label="Localização necessária"><div className="location-info"><h3>Precisamos da sua localização</h3><p>Ela ajuda a pizzaria a confirmar o pedido sem login e a entrega. Ative a localização para este site nas configurações do navegador e tente novamente.</p><p>{locationMessage}</p><button type="button" className="btn primary full" onClick={()=>setLocationInfo(false)}>Entendi</button></div></div>}</div>}</Modal>;
 }

@@ -61,7 +61,10 @@ export function OrderView({order:o,staff,busy,onClose,onUpdate,onPayment}:Props)
         <div>
           <section><h4><LuUser/>{o.name}</h4>
             {!kitchen&&<><p>{[o.phone,o.email].filter(Boolean).join(' · ')}</p>
-            <div className="ov-destination">{delivery?<LuBike/>:<LuShoppingBag/>}<div><b>{delivery?'Endereço de entrega':'Retirada na pizzaria'}</b>{delivery&&<p>{o.address||o.neighborhood}</p>}</div></div></>}
+            <div className="ov-destination">{delivery?<LuBike/>:<LuShoppingBag/>}<div>
+              <b>{delivery?'Endereço de entrega':'Retirada na pizzaria'}</b>{delivery&&<p>{o.address||o.neighborhood}</p>}
+              {o.guest_location&&<p><a className="text-button" target="_blank" rel="noreferrer" href={'https://www.google.com/maps?q='+o.guest_location.latitude+','+o.guest_location.longitude}>Ver onde o pedido foi feito</a> (precisão de aprox. {Math.round(o.guest_location.accuracy)} m)</p>}
+            </div></div></>}
           </section>
           <section><h4><LuClipboardList/>Itens do pedido</h4>
             {o.items.map((item:any,i:number)=><div className="ov-item" key={i}><b>{item.quantity}×</b><div><strong>{item.name}</strong><p>{item.details}</p></div>{!kitchen&&<strong>{money(item.total)}</strong>}</div>)}

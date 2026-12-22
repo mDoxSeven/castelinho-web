@@ -10,9 +10,14 @@ import { BeverageCard } from './beverage-card';
 import {WelcomeOffer} from './welcome-offer';
 import { PromotionBanner } from './promotion-banner';
 import { beverageGroups,beverageEntries,normalizeMenuText } from '@/lib/menu-presentation';
-import { promoDrinks,promoChoice,type PromoChoice,priceCart,formatMoney as money,type CartItem } from '@/lib/domain';
+import { cartItemSchema,type Catalog,promoDrinks,promoChoice,type PromoChoice,priceCart,formatMoney as money,type CartItem } from '@/lib/domain';
 import {ForgetGuestDetails} from './guest-details';
 import { Modal,PizzaBuilder,Checkout,OrderTracking,type SavedOrder } from './ordering';
+
+function quoteCart(items:CartItem[],catalog:Catalog,drink:PromoChoice='sem'){
+  try{return {priced:priceCart(items,catalog,drink),problem:''};}
+  catch(error){return {priced:null,problem:(error as Error).message};}
+}
 
 export default function Storefront(){
   const {store,error,reload}=useStore();
@@ -21,12 +26,48 @@ export default function Storefront(){
   const [pizzaSize,setPizzaSize]=useState('');
   const [drinkGroup,setDrinkGroup]=useState('Todas');
   const [category,setCategory]=useState('Salgadas'),[search,setSearch]=useState(''),[cart,setCart]=useState<CartItem[]>([]),[bag,setBag]=useState(false),[builder,setBuilder]=useState<string|null>(null),[checkout,setCheckout]=useState(false),[order,setOrder]=useState<any>(null),[saved,setSaved]=useState<SavedOrder|null>(null),[tracking,setTracking]=useState(false),[toast,setToast]=useState(''),[hydrated,setHydrated]=useState(false);
-  useEffect(()=>{try{const c=JSON.parse(localStorage.getItem('castelinho-cart')??'[]');if(Array.isArray(c))setCart(c);const savedChoice=promoChoice.safeParse(localStorage.getItem('castelinho-brinde-optin'));if(savedChoice.success)setChoice(savedChoice.data);const o=JSON.parse(localStorage.getItem('castelinho-order')??'null');if(o?.id&&o?.token)setSaved(o);}catch{}setHydrated(true);},[]);
+  const [cartWarning,setCartWarning]=useState('');
+  useEffect(()=>{
+    try{
+      const rows:unknown=JSON.parse(localStorage.getItem('castelinho-cart')??'[]');
+      if(Array.isArray(rows)){
+        const valid=rows.flatMap(row=>{
+          const result=cartItemSchema.safeParse(row);
+          return result.success?[result.data]:[];
+        });
+        setCart(valid);
+        if(valid.length!==rows.length)setCartWarning('Alguns itens salvos não puderam ser recuperados. Confira a sacola.');
+      }else setCartWarning('Não foi possível recuperar a sacola salva.');
+    }catch{setCartWarning('Não foi possível recuperar a sacola salva.');}
+    try{
+      const savedChoice=promoChoice.safeParse(localStorage.getItem('castelinho-brinde-optin'));
+      if(savedChoice.success)setChoice(savedChoice.data);
+      const o=JSON.parse(localStorage.getItem('castelinho-order')??'null');
+      if(o?.id&&o?.token)setSaved(o);
+    }catch{}
+    setHydrated(true);
+  },[]);
   useEffect(()=>{if(hydrated)try{localStorage.setItem('castelinho-cart',JSON.stringify(cart));}catch{}},[cart,hydrated]);
-  useEffect(()=>{if(!hydrated||!store||!cart.length)return;const query=new URLSearchParams(window.location.search);if(query.get('checkout')==='1'){setCheckout(true);query.delete('checkout');window.history.replaceState(null,'',window.location.pathname+(query.size?'?'+query.toString():''));}},[hydrated,store]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t);},[toast]);
-  useEffect(()=>{if(!saved)return;let active=true;const refresh=async()=>{try{const current=await api('orders/'+saved.id,{headers:{'x-order-token':saved.token}});if(active)setOrder(current);}catch{}};void refresh();const interval=setInterval(refresh,15000);return()=>{active=false;clearInterval(interval);};},[saved]);
-  useEffect(()=>{if(!saved||order?.paymentStatus!=='pending'||order?.paymentMethod!=='pix')return;const refresh=async()=>{try{setOrder(await api('orders/'+saved.id+'/refresh-payment',{method:'POST',body:'{}',headers:{'x-order-token':saved.token}}));}catch{}};void refresh();const interval=setInterval(refresh,20000);return()=>clearInterval(interval);},[saved,order?.paymentStatus,order?.paymentMethod]);
+  const refreshPix=order?.id===saved?.id&&order?.status==='awaiting_payment'&&order?.paymentMethod==='pix'&&order?.paymentStatus==='pending';
+  useEffect(()=>{
+    if(!saved)return;
+    let active=true,loading=false;
+    const path='orders/'+saved.id,headers={'x-order-token':saved.token};
+    const refresh=async()=>{
+      if(loading)return;
+      loading=true;
+      try{
+        const current=refreshPix
+          ?await api(path+'/refresh-payment',{method:'POST',body:'{}',headers}).catch(()=>api(path,{headers}))
+          :await api(path,{headers});
+        if(active)setOrder(current);
+      }catch{}finally{loading=false;}
+    };
+    void refresh();
+    const interval=setInterval(refresh,refreshPix?20000:15000);
+    return()=>{active=false;clearInterval(interval);};
+  },[saved,refreshPix]);
   const hasPizza=cart.some(i=>i.kind==='pizza');
   const options=store&&hasPizza?promoDrinks(store.catalog):{guarana:undefined,coca:undefined};
   const drink:PromoChoice=choice!=='sem'&&options[choice]?choice:'sem';
@@ -35,8 +76,40 @@ export default function Storefront(){
     if(!hasPizza)setChoice('sem');
     try{localStorage.setItem('castelinho-brinde-optin',hasPizza?choice:'sem');}catch{}
   },[choice,hasPizza,hydrated]);
-  const priced=(()=>{try{return store?priceCart(cart,store.catalog,drink):null;}catch{return null;}})();const count=cart.reduce((n,item)=>n+item.quantity,0);
-  function add(item:CartItem){setCart(old=>[...old,item]);setToast('Adicionado à sacola');setBuilder(null);}
+  const {priced,problem}=store&&cart.length?quoteCart(cart,store.catalog,drink):{priced:null,problem:''};
+  const count=cart.reduce((n,item)=>n+item.quantity,0);
+  const canResumeCheckout=Boolean(priced&&store?.open&&!cartWarning);
+  useEffect(()=>{
+    if(!hydrated||!store||!cart.length)return;
+    const query=new URLSearchParams(window.location.search);
+    if(query.get('checkout')==='1'){
+      if(canResumeCheckout)setCheckout(true);
+      else setBag(true);
+      query.delete('checkout');
+      window.history.replaceState(null,'',window.location.pathname+(query.size?'?'+query.toString():''));
+    }
+  },[hydrated,store,cart.length,canResumeCheckout]);
+  function closeBag(){setBag(false);setCartWarning('');}
+  function increase(next:CartItem[]){
+    if(!store)return false;
+    const result=quoteCart(next,store.catalog,drink);
+    if(!result.priced){
+      setToast('');
+      setCartWarning('Não foi possível adicionar. '+result.problem);
+      setBag(true);
+      return false;
+    }
+    setCart(next);
+    return true;
+  }
+  function add(item:CartItem){
+    if(increase([...cart,item]))setToast('Adicionado à sacola');
+    setBuilder(null);
+  }
+  function decrease(index:number,removeAll=false){
+    setCartWarning('');
+    setCart(rows=>rows.flatMap((row,i)=>i!==index?[row]:removeAll||row.quantity===1?[]:[{...row,quantity:row.quantity-1}]));
+  }
   if(!store)return <main className="loading-page"><img src="/logo.png" alt="Pizzaria Castelinho"/><h1>Sua próxima pizza começa aqui.</h1>{error?<><p role="alert">{error}</p><button className="btn primary" onClick={reload}>Tentar novamente</button></>:<LoaderCircle className="spin" size={28}/>}</main>;
   const {settings,catalog}=store,categories=['Salgadas','Doces','Bebidas'];
   const phoneDigits=settings.phone.replace(/\D/g,'');
@@ -64,11 +137,28 @@ export default function Storefront(){
     <section className="contact-section section-shell" id="contato"><div><span className="eyebrow">BEM-VINDO À CASTELINHO</span><h2>Pizza pra juntar<br/>a galera.</h2><p>Do jantar em família ao encontro com os amigos.<br/>Escolha os sabores e deixe a pizza com a Castelinho.</p></div><div className="contact-details"><h3>Vamos de pizza?</h3>{settings.address?<p><FoodIcon name="pin" size={25}/>{settings.address}</p>:<p>Os dados de atendimento serão divulgados em breve.</p>}{phoneDigits&&<a href={'tel:'+(whatsappNumber?'+'+whatsappNumber:phoneDigits)}><Phone/>{settings.phone}</a>}{whatsappNumber&&<a href={'https://wa.me/'+whatsappNumber}><LuMessageCircle/>WhatsApp</a>}{settings.hours.length>0&&<div className="hours-list"><FoodIcon name="clock" size={25}/><div>{settings.hours.map((h,i)=><p key={i}>{['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][h.day]} · {h.open} às {h.close}</p>)}</div></div>}<a href="#cardapio" className="btn primary">Ver cardápio</a></div></section></main>
     <footer className="site-footer"><div><b>Castelinho Pizzaria</b><span>Pizza, conversa boa e mais um pedaço.</span></div><div><a href="/privacidade">Privacidade</a><a href="/equipe">Área da equipe</a></div><small>© {new Date().getFullYear()} Castelinho</small></footer>
     {toast&&!bag&&!checkout&&<div className="toast" role="status"><FoodIcon name="check" size={24}/>{toast}</div>}{builder&&<PizzaBuilder catalog={catalog} initialFlavor={builder} initialSize={selectedSize?.id} onClose={()=>setBuilder(null)} onAdd={add}/>}
-    {bag&&<Modal title={'Sua sacola · '+count+(count===1?' item':' itens')} onClose={()=>setBag(false)}><div className="cart-content">{!cart.length?<div className="empty-state"><FoodIcon name="bag" size={64}/><h3>Ainda cabe uma pizza aqui.</h3><p>Escolha seu sabor favorito para começar.</p><button className="btn primary" onClick={()=>setBag(false)}>Explorar cardápio</button></div>:!priced?<div className="notice error">Um item ficou indisponível. Monte seu pedido novamente.<button className="btn secondary" onClick={()=>setCart([])}>Esvaziar sacola</button></div>:priced.items.slice(0,cart.length).map((item,i)=><div className="cart-row" key={i}><div><h3>{item.name}</h3><p>{item.details}</p><strong>{money(item.total)}</strong></div><div className="quantity-control"><button aria-label={'Diminuir '+item.name} onClick={()=>setCart(old=>old.flatMap((c,j)=>j!==i?[c]:c.quantity>1?[{...c,quantity:c.quantity-1}]:[]))}><Minus size={15}/></button><span>{item.quantity}</span><button aria-label={'Aumentar '+item.name} disabled={cart[i].quantity>=20} onClick={()=>setCart(old=>old.map((c,j)=>j===i?{...c,quantity:c.quantity+1}:c))}><Plus size={15}/></button></div></div>)}{!store.customer&&<ForgetGuestDetails/>}</div>{cart.length>0&&priced&&<div className="bag-footer">{(options.guarana||options.coca)&&<div className="drink-offer">
+    {bag&&<Modal title={'Sua sacola · '+count+(count===1?' item':' itens')} onClose={closeBag}><div className="cart-content">
+      {(problem||cartWarning)&&<p role="alert" className="notice error">{problem||cartWarning}</p>}
+      {!cart.length?<div className="empty-state"><FoodIcon name="bag" size={64}/><h3>Ainda cabe uma pizza aqui.</h3><p>Escolha seu sabor favorito para começar.</p><button className="btn primary" onClick={closeBag}>Explorar cardápio</button></div>:cart.map((row,i)=>{
+        const item=priced?priced.items[i]:quoteCart([row],catalog).priced?.items[0];
+        if(!item)return <div className="cart-row" key={i}>
+          <h3>{row.quantity} × {row.kind==='pizza'?'Pizza indisponível':'Bebida indisponível'}</h3>
+          <button className="text-button" aria-label={'Remover item indisponível '+(i+1)} onClick={()=>decrease(i,true)}>Remover</button>
+        </div>;
+        return <div className="cart-row" key={i}>
+          <div><h3>{item.name}</h3><p>{item.details}</p><strong>{money(item.total)}</strong></div>
+          <div className="quantity-control">
+            <button aria-label={'Diminuir '+item.name} onClick={()=>decrease(i)}><Minus size={15}/></button>
+            <span>{item.quantity}</span>
+            <button aria-label={'Aumentar '+item.name} disabled={!priced||row.quantity>=20} onClick={()=>increase(cart.map((c,j)=>j===i?{...c,quantity:c.quantity+1}:c))}><Plus size={15}/></button>
+          </div>
+        </div>;
+      })}
+      {!store.customer&&<ForgetGuestDetails/>}</div>{cart.length>0&&priced&&<div className="bag-footer">{(options.guarana||options.coca)&&<div className="drink-offer">
       <label><input type="checkbox" checked={drink!=='sem'} onChange={e=>setChoice(e.target.checked?(options.guarana?'guarana':'coca'):'sem')}/>
         {options.guarana?(drink==='coca'?'Refrigerante da promoção':'Quero Guaraná 1 L grátis'):'Quero Coca-Cola 1 L (+ R$ 3,00)'}</label>
       {drink!=='sem'&&options.guarana&&options.coca&&<label><input type="checkbox" checked={drink==='coca'} onChange={e=>setChoice(e.target.checked?'coca':'guarana')}/>Trocar por Coca-Cola 1 L (+ R$ 3,00)</label>}
-    </div>}<div className="total-row"><span>Subtotal</span><strong>{money(priced.subtotal)}</strong></div><p>A taxa de entrega aparece ao escolher o bairro.</p>{!store.open&&<div className="notice">Os pedidos on-line estão fechados no momento. Você pode continuar montando sua sacola.</div>}<button className="btn primary full" disabled={!store.open} onClick={()=>{setBag(false);setCheckout(true);}}>Continuar pedido</button></div>}</Modal>}
+    </div>}<div className="total-row"><span>Subtotal</span><strong>{money(priced.subtotal)}</strong></div><p>A taxa de entrega aparece ao escolher o bairro.</p>{!store.open&&<div className="notice">Os pedidos on-line estão fechados no momento. Você pode continuar montando sua sacola.</div>}<button className="btn primary full" disabled={!store.open} onClick={()=>{closeBag();setCheckout(true);}}>Continuar pedido</button></div>}</Modal>}
     {checkout&&priced&&<Checkout store={store} promoDrink={drink} cart={cart} subtotal={priced.subtotal} onClose={()=>setCheckout(false)} onSuccess={(result,credentials)=>{setOrder(result);setSaved(credentials);try{localStorage.setItem('castelinho-order',JSON.stringify(credentials));}catch{}setCart([]);setCheckout(false);setTracking(true);}}/>}
     {tracking&&<Modal title="Acompanhe seu pedido" onClose={()=>setTracking(false)}>{!store.customer&&<ForgetGuestDetails/>}{order?<OrderTracking order={order} orderToken={saved?.id===order.id?saved?.token:undefined} onCopy={()=>setToast('Código Pix copiado')}/>:<div className="empty-state"><LoaderCircle className="spin"/><p>Buscando seu pedido…</p></div>}</Modal>}
   </>;

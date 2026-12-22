@@ -61,6 +61,17 @@ export async function reconcile(order:Order,payment:Record<string,any>){
     await database().prepare("UPDATE orders SET payment_status=?,status=CASE WHEN status='awaiting_payment' THEN 'cancelled' ELSE status END,updated_at=? WHERE public_id=? AND payment_status='pending'").bind(payment.status,now,order.public_id).run();
   }
 }
+function customerPix(order:Order){
+  const unavailable={pix:null,pixExpired:false};
+  if(order.status!=='awaiting_payment'||order.payment_method!=='pix'||order.payment_status!=='pending'||!order.payment_data)return unavailable;
+  try{
+    const data=JSON.parse(order.payment_data);
+    if(!data?.code)return unavailable;
+    const expires=data.expiresAt?Date.parse(data.expiresAt):Date.parse(order.created_at)+30*60000;
+    if(!Number.isFinite(expires)||expires<=Date.now())return {pix:null,pixExpired:true};
+    return {pix:{code:data.code,image:data.image,expiresAt:new Date(expires).toISOString()},pixExpired:false};
+  }catch{return unavailable;}
+}
 export async function publicOrder(order:Order){
-  return {id:order.public_id,number:order.id,createdAt:order.created_at,status:order.status,paymentStatus:order.payment_status,paymentMethod:order.payment_method,total:order.total,subtotal:order.subtotal,deliveryFee:order.delivery_fee,mode:order.mode,items:JSON.parse(order.items),pix:order.payment_data?JSON.parse(order.payment_data):null,refundNeeded:Boolean(order.refund_needed)};
+  return {id:order.public_id,number:order.id,createdAt:order.created_at,status:order.status,paymentStatus:order.payment_status,paymentMethod:order.payment_method,total:order.total,subtotal:order.subtotal,deliveryFee:order.delivery_fee,mode:order.mode,items:JSON.parse(order.items),...customerPix(order),refundNeeded:Boolean(order.refund_needed)};
 }

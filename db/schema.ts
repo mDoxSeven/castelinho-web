@@ -36,6 +36,7 @@ export const orders = sqliteTable('orders', {
   name: text('name').notNull(), phone: text('phone').notNull(), email: text('email').notNull(),
   address: text('address').notNull(), neighborhood: text('neighborhood').notNull(),
   mode: text('mode').notNull(), note: text('note').notNull(),
+  guestLocation: text('guest_location'),
   status: text('status').notNull(), paymentMethod: text('payment_method').notNull(),
   paymentStatus: text('payment_status').notNull(), providerId: text('provider_id').unique(),
   paymentData: text('payment_data'), paidAt: text('paid_at'),
