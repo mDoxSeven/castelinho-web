@@ -1,9 +1,11 @@
 'use client';
-import {useCallback,useEffect,useRef,useState} from 'react';
-import {LuBell,LuVolume2,LuVolumeX,LuPrinter,LuStore,LuRefreshCw} from 'react-icons/lu';
+import {useEffect,useRef,useState} from 'react';
+import {LuBell,LuVolume2,LuVolumeX,LuPrinter,LuStore} from 'react-icons/lu';
 import {api,type Store} from '@/lib/client';
 import {can,type StaffMember} from '@/lib/staff-domain';
-import {defaultPrintSettings,printStatusLabels,receiptNeedsPaymentConfirmation,type PrintSettings} from '@/lib/print-domain';
+import {receiptLines,receiptNeedsPaymentConfirmation} from '@/lib/print-domain';
+import {PrinterSettings} from './comprovante/printer-settings';
+import {printPreference,useBrowserPrint,type ReceiptData} from './comprovante/browser-print';
 import {creditSurcharge,formatMoney,paymentLabels,type Settings} from '@/lib/domain';
 type Live={orders:{id:number;public_id:string;status:string;created_at:string}[];open:boolean;staff:StaffMember;settings:Settings};
 
@@ -86,20 +88,13 @@ export function OperationBar({store,onSync,onOrders,onOperation}:{store:Store;on
 }
 
 export function OperationSettings({store,onSave}:{store:Store;onSave:()=>Promise<void>}){
-  const [data,setData]=useState<any>(null),[draft,setDraft]=useState<PrintSettings>(defaultPrintSettings),[minutes,setMinutes]=useState(store.settings.estimatedMinutes),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
-  const staff=store.staff!,admin=staff.role==='admin';
-  const load=useCallback(async(initial=false)=>{if(!can(staff,'print'))return;try{const result=await api('admin/printing');setData(result);if(initial)setDraft(result.settings);}catch(e){setError((e as Error).message);}},[staff.id]);
-  useEffect(()=>{void load(true);const timer=setInterval(()=>load(),10000);return()=>clearInterval(timer);},[load]);
+  const [minutes,setMinutes]=useState(store.settings.estimatedMinutes),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+  const staff=store.staff!;
   useEffect(()=>setMinutes(store.settings.estimatedMinutes),[store.settings.estimatedMinutes]);
-  async function action(fn:()=>Promise<unknown>,message:string){setBusy(true);setError('');setNotice('');try{await fn();setNotice(message);await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
-  const patch=(value:Partial<PrintSettings>)=>setDraft(old=>({...old,...value}));
+  async function action(fn:()=>Promise<unknown>,message:string){setBusy(true);setError('');setNotice('');try{await fn();setNotice(message);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <div className="settings-layout operation-settings">{error&&<p className="notice error full-span" role="alert">{error}</p>}{notice&&<p className="notice success full-span" role="status">{notice}</p>}
     {can(staff,'store')&&<section className="panel form-panel full-span"><div className="panel-heading"><div><h2>Prazo do atendimento</h2><p>Ajuste a previsão exibida para os próximos pedidos.</p></div></div><div className="form-panel-content"><div className="operation-buttons"><label>Tempo estimado em minutos<input type="number" min={10} max={180} value={minutes} onChange={e=>setMinutes(Number(e.target.value))}/></label><button className="btn secondary" disabled={busy} onClick={()=>action(async()=>{await api('admin/store',{method:'PATCH',body:JSON.stringify({estimatedMinutes:minutes})});await onSave();},'Prazo atualizado.')}>Atualizar prazo</button></div></div></section>}
-    {can(staff,'print')&&<><section className="panel form-panel full-span"><div className="panel-heading"><div><h2>Impressora da pizzaria</h2><p>Impressão pelo driver do Windows. Selecione a mesma fila e largura de papel usadas no PDV.</p></div><button className="text-button" onClick={()=>load()}><LuRefreshCw/>Atualizar</button></div><div className="form-panel-content">{!data&&<p>Consultando impressoras…</p>}{data&&!data.supported&&<p className="notice">O servidor atual não é Windows. Nos detalhes do pedido, use a opção de imprimir pelo navegador.</p>}{admin?<><label>Impressora do Windows<select disabled={!data?.supported} value={draft.printer} onChange={e=>patch({printer:e.target.value})}><option value="">Selecione uma impressora</option>{draft.printer&&!data?.printers.some((p:any)=>p.name===draft.printer)&&<option value={draft.printer}>{draft.printer} — indisponível</option>}{data?.printers.map((p:any)=><option key={p.name} value={p.name}>{p.name}{p.offline?' — offline':''}</option>)}</select></label>{data?.supported&&data.printers.length===0&&<p className="notice">Nenhuma impressora instalada para este usuário do Windows. Instale o driver e confirme a impressora nas configurações do Windows.</p>}<label>Largura do papel<select value={draft.width} onChange={e=>patch({width:Number(e.target.value) as 58|80})}><option value={80}>80 mm</option><option value={58}>58 mm</option></select></label><label>Impressão automática do cupom<select value={draft.autoKitchen?draft.kitchenTrigger:draft.autoReceipt?'completed':'off'} onChange={e=>{
-  const when=e.target.value;
-  patch({autoKitchen:when==='received'||when==='confirmed',autoReceipt:when==='completed',kitchenTrigger:when==='confirmed'?'confirmed':'received'});
-}}><option value="off">Desativada</option><option value="received">Ao receber o pedido</option><option value="confirmed">Ao confirmar o pedido</option><option value="completed">Ao concluir o pedido</option></select><small>Um cupom automático por pedido. Na entrega, aguarda a confirmação da forma de pagamento.</small></label><p className="notice">Salve a impressora antes do teste. O automático atende pedidos novos a partir da ativação. O servidor precisa permanecer ligado; o painel pode ser fechado. Uma falha fica no histórico para conferência, sem repetição automática.</p><div className="operation-buttons"><button className="btn primary" disabled={busy||!data?.supported} onClick={()=>action(async()=>{const {enabledSince,...payload}=draft;await api('admin/printing',{method:'PUT',body:JSON.stringify(payload)});},'Preferências de impressão salvas.')}>Salvar impressão</button><button className="btn secondary" disabled={busy||!data?.settings.printer} onClick={()=>action(()=>api('admin/printing/test',{method:'POST',body:'{}'}),'Teste colocado na fila. Confira a saída na impressora.')}>Imprimir teste</button></div></>:<p>Impressora: <b>{data?.settings.printer||'Ainda não configurada pelo administrador'}</b>. O atendimento pode imprimir o cupom nos detalhes do pedido.</p>}<p className="report-footnote">O status “Enviado ao Windows” confirma o envio à fila, não a saída do papel. Se o site for hospedado em outro computador, a impressão direta usa as impressoras desse servidor.</p></div></section>
-    <section className="panel full-span"><div className="panel-heading"><div><h2>Histórico de impressão</h2><p>Confira falhas antes de reenviar pelo pedido, evitando vias duplicadas.</p></div></div><div className="table-wrap"><table><thead><tr><th>Pedido</th><th>Via</th><th>Situação</th><th>Impressora / horário</th></tr></thead><tbody>{data?.jobs.map((job:any)=><tr key={job.id}><td>{job.order_id?'#'+job.order_id:'Teste'}</td><td>{job.kind==='kitchen'?'Cozinha':job.kind==='receipt'?'Cupom':job.kind==='delivery'?'Entregador':'Teste'}</td><td><b>{printStatusLabels[job.status]??job.status}</b>{job.error&&<small className="form-error">{job.error}</small>}</td><td>{job.printer}<small>{new Date(job.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small></td></tr>)}</tbody></table>{data?.jobs.length===0&&<p className="quiet-empty">Nenhuma impressão enviada.</p>}</div></section></>}
+    {can(staff,'print')&&<PrinterSettings admin={staff.role==='admin'} storeName={store.settings.name}/>}
   </div>;
 }
 
@@ -145,12 +140,20 @@ export function DeliveryPaymentForm({order,onSave}:{order:DeliveryPrintOrder;onS
 
 export function PrintActions({order,onError}:{order:{public_id:string;mode:string;status:string;payment_status?:string;delivery_payment_confirmed?:number};onError:(message:string)=>void}){
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const {printView,printLocal}=useBrowserPrint();
   async function print(){
     setBusy(true);
     setNotice('');
     try{
-      await api('admin/orders/'+order.public_id+'/print',{method:'POST',body:'{}'});
-      setNotice('Cupom colocado na fila. Confira o histórico em Operação e impressão.');
+      const device=printPreference();
+      const path='admin/orders/'+order.public_id;
+      if(device.target==='browser'){
+        const data=await api<ReceiptData>(path+'/receipt');
+        await printLocal({width:device.width,lines:receiptLines(data.order,data.settings,device.width),pixImage:data.pixImage});
+      }else{
+        await api(path+'/print',{method:'POST',body:'{}'});
+        setNotice('Cupom colocado na fila. Confira o histórico em Operação e impressão.');
+      }
     }catch(error){onError((error as Error).message);}
     finally{setBusy(false);}
   }
@@ -161,8 +164,9 @@ export function PrintActions({order,onError}:{order:{public_id:string;mode:strin
       ? <p className="notice">Confirme a forma de pagamento da entrega para imprimir.</p>
       : <div className="operation-buttons">
         <button className="btn secondary" disabled={busy} onClick={print}><LuPrinter/>Imprimir cupom</button>
-        <a target="_blank" rel="noreferrer" className="text-button" href={'/admin/comprovante?id='+order.public_id}>Abrir cupom no navegador</a>
+        <a target="_blank" rel="noreferrer" className="text-button" href={'/admin/comprovante?id='+order.public_id}>Prévia do cupom / PDF</a>
       </div>}
+    {printView}
     {notice&&<p role="status">{notice}</p>}
   </div>;
 }

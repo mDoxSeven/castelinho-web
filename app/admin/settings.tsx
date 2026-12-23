@@ -2,7 +2,8 @@
 import { useEffect,useState,type FormEvent } from 'react';
 import { LuPlus as Plus, LuSave as Save, LuSearch as Search, LuTrash2 as Trash2, LuCheck as Check, LuShieldCheck as ShieldCheck, LuCreditCard as CreditCard, LuMonitor as Monitor, LuExternalLink as ExternalLink, LuMapPin as MapPin } from 'react-icons/lu';
 import { api } from '@/lib/client';
-import { catalogSchema,settingsSchema,formatMoney as money,type Catalog,type Settings } from '@/lib/domain';
+import { catalogSchema,settingsSchema,formatMoney as money,pizzaPricingHint,priceCart,type Catalog,type Settings } from '@/lib/domain';
+import './pizza-pricing.css';
 
 const clone=<T,>(value:T):T=>structuredClone(value);
 function Message({error,success}:{error:string;success?:boolean}){return error?<p className="form-error" role="alert">{error}</p>:success?<p className="saved-message" role="status"><Check size={17}/>Alterações salvas</p>:null;}
@@ -56,16 +57,50 @@ function PizzaPriceAdjustment({sizes,onApply}:{sizes:Catalog['sizes'];onApply:(s
   </details>;
 }
 
+type PricingRules=Pick<Catalog,'pizzaPricing'|'borderPricing'>;
+function PizzaPricing({catalog,onChange}:{catalog:Catalog;onChange:(rules:Partial<PricingRules>)=>void}){
+  const size=catalog.sizes.find(s=>s.active&&s.maxFlavors>=2);
+  const flavors=catalog.flavors.filter(f=>f.active).sort((a,b)=>a.premiumExtra-b.premiumExtra);
+  const sample=size&&flavors.length>=2?priceCart([{
+    kind:'pizza',sizeId:size.id,flavorIds:[flavors[0].id,flavors[flavors.length-1].id],borderId:null,quantity:1,
+  }],catalog).items[0]:null;
+  return <section className="panel pizza-pricing" aria-label="Preços das pizzas">
+    <div className="form-grid">
+      <label>Pizza com dois ou mais sabores
+        <select name="pizzaPricing" value={catalog.pizzaPricing??'proporcional'} onChange={e=>onChange({pizzaPricing:e.target.value as Catalog['pizzaPricing']})}>
+          <option value="proporcional">Proporcional</option>
+          <option value="maior_valor">Maior valor</option>
+          <option value="media_aritmetica">Média aritmética</option>
+        </select>
+        <small>{pizzaPricingHint(catalog)}</small>
+      </label>
+      <label>Cobrança da borda
+        <select name="borderPricing" value={catalog.borderPricing??'por_pizza'} onChange={e=>onChange({borderPricing:e.target.value as Catalog['borderPricing']})}>
+          <option value="por_pizza">Por pizza</option>
+          <option value="por_sabor">Por sabor</option>
+        </select>
+        <small>{catalog.borderPricing==='por_sabor'?'A borda é cobrada uma vez por sabor. Com dois sabores, custa o dobro.':'O valor da borda é o mesmo para qualquer quantidade de sabores.'}</small>
+      </label>
+    </div>
+    {sample&&<output>
+      <span>Exemplo · {size?.name} sem borda<br/><b>{sample.flavors?.map(f=>'½ '+f.name).join(' + ')}</b></span>
+      <strong>{money(sample.unitPrice)}</strong>
+    </output>}
+  </section>;
+}
+
 export function CatalogEditor({catalog,onSave}:{catalog:Catalog;onSave:()=>Promise<void>}){
   const [draft,setDraft]=useState(clone(catalog)),[tab,setTab]=useState('flavors'),[search,setSearch]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[success,setSuccess]=useState(false);
   useEffect(()=>{setDraft(clone(catalog));},[catalog]);
   const dirty=JSON.stringify(catalog)!==JSON.stringify(draft);
   async function save(){setBusy(true);setError('');setSuccess(false);try{catalogSchema.parse(draft);await api('admin/catalog',{method:'PUT',body:JSON.stringify(draft)});await onSave();setSuccess(true);}catch(e){setError((e as any).issues?.[0]?.message??(e as Error).message);}finally{setBusy(false);}}
-  function patch(key:Exclude<keyof Catalog,'drinkPromo'|'welcomeOfferEnabled'>,index:number,changes:Record<string,unknown>){setDraft(old=>({...old,[key]:old[key].map((item,i)=>i===index?{...item,...changes}:item)}));setSuccess(false);}
+  function patch(key:'flavors'|'sizes'|'borders'|'products',index:number,changes:Record<string,unknown>){setDraft(old=>({...old,[key]:old[key].map((item,i)=>i===index?{...item,...changes}:item)}));setSuccess(false);}
   function add(){const id=crypto.randomUUID();setSearch('');setDraft(old=>tab==='flavors'?{...old,flavors:[...old.flavors,{id,name:'Novo sabor',description:'',category:'Salgadas',premiumExtra:0,active:false}]}:tab==='products'?{...old,products:[...old.products,{id,name:'Nova bebida',price:600,category:'Bebidas',active:false}]}:tab==='sizes'?{...old,sizes:[...old.sizes,{id,name:'Novo tamanho',price:5000,slices:6,maxFlavors:2,active:false}]}:{...old,borders:[...old.borders,{id,name:'Nova borda',price:null,active:false}]});}
   const matches=(s:string)=>s.toLowerCase().includes(search.toLowerCase());
-  return <div className="editor-layout"><label className="switch-label" style={{marginBottom:14}}><input type="checkbox" checked={draft.drinkPromo!==false} onChange={e=>{setDraft({...draft,drinkPromo:e.target.checked});setSuccess(false);}}/><span>Promoção de refrigerante em pedidos com pizza</span></label><label className="switch-label" style={{marginBottom:8}}><input type="checkbox" checked={draft.welcomeOfferEnabled!==false} onChange={e=>{setDraft({...draft,welcomeOfferEnabled:e.target.checked});setSuccess(false);}}/><span>Mostrar anúncio de refrigerante na página inicial</span></label><p style={{marginBottom:20,fontSize:14}}>Desative para ocultar o anúncio de entrada. O brinde continua disponível na sacola enquanto a promoção estiver ativa. Salve as alterações para aplicar.</p><section className="panel"><div className="editor-toolbar"><div className="editor-tabs">{[['flavors','Sabores'],['products','Bebidas e sucos'],['sizes','Tamanhos'],['borders','Bordas']].map(([id,name])=><button key={id} className={tab===id?'active':''} onClick={()=>{setTab(id);setSearch('');}}>{name}</button>)}</div><button className="btn secondary" onClick={add}><Plus size={17}/>Adicionar</button></div><div className="editor-search"><label className="search-field"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar item para editar" placeholder="Buscar no cadastro"/></label></div>
-  {tab==='flavors'&&<div className="catalog-list">{draft.flavors.map((f,i)=>matches(f.name)&&<div className="catalog-edit-row" key={f.id}><div className="catalog-fields"><label>Nome<input value={f.name} maxLength={120} onChange={e=>patch('flavors',i,{name:e.target.value})}/></label><label>Descrição<input value={f.description} maxLength={600} onChange={e=>patch('flavors',i,{description:e.target.value})}/></label><div className="form-grid"><label>Categoria<select value={f.category} onChange={e=>patch('flavors',i,{category:e.target.value})}><option>Salgadas</option><option>Doces</option></select></label><label>Acréscimo pela pizza inteira<PriceInput value={f.premiumExtra} onChange={n=>patch('flavors',i,{premiumExtra:n??0})}/></label></div>{f.premiumExtra>0&&<small>Em pizzas com vários sabores, aplica-se apenas o maior acréscimo, por inteiro.</small>}</div><label className="switch-label"><input type="checkbox" checked={f.active} onChange={e=>patch('flavors',i,{active:e.target.checked})}/><span>{f.active?'Ativo':'Pausado'}</span></label></div>)}</div>}
+  return <div className="editor-layout"><label className="switch-label" style={{marginBottom:14}}><input type="checkbox" checked={draft.drinkPromo!==false} onChange={e=>{setDraft({...draft,drinkPromo:e.target.checked});setSuccess(false);}}/><span>Promoção de refrigerante em pedidos com pizza</span></label><label className="switch-label" style={{marginBottom:8}}><input type="checkbox" checked={draft.welcomeOfferEnabled!==false} onChange={e=>{setDraft({...draft,welcomeOfferEnabled:e.target.checked});setSuccess(false);}}/><span>Mostrar anúncio de refrigerante na página inicial</span></label><p style={{marginBottom:20,fontSize:14}}>Desative para ocultar o anúncio de entrada. O brinde continua disponível na sacola enquanto a promoção estiver ativa. Salve as alterações para aplicar.</p>
+  <PizzaPricing catalog={draft} onChange={rules=>{setDraft(old=>({...old,...rules}));setSuccess(false);}}/>
+  <section className="panel"><div className="editor-toolbar"><div className="editor-tabs">{[['flavors','Sabores'],['products','Bebidas e sucos'],['sizes','Tamanhos'],['borders','Bordas']].map(([id,name])=><button key={id} className={tab===id?'active':''} onClick={()=>{setTab(id);setSearch('');}}>{name}</button>)}</div><button className="btn secondary" onClick={add}><Plus size={17}/>Adicionar</button></div><div className="editor-search"><label className="search-field"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar item para editar" placeholder="Buscar no cadastro"/></label></div>
+  {tab==='flavors'&&<div className="catalog-list">{draft.flavors.map((f,i)=>matches(f.name)&&<div className="catalog-edit-row" key={f.id}><div className="catalog-fields"><label>Nome<input value={f.name} maxLength={120} onChange={e=>patch('flavors',i,{name:e.target.value})}/></label><label>Descrição<input value={f.description} maxLength={600} onChange={e=>patch('flavors',i,{description:e.target.value})}/></label><div className="form-grid"><label>Categoria<select value={f.category} onChange={e=>patch('flavors',i,{category:e.target.value})}><option>Salgadas</option><option>Doces</option></select></label><label>Acréscimo pela pizza inteira<PriceInput value={f.premiumExtra} onChange={n=>patch('flavors',i,{premiumExtra:n??0})}/></label></div>{f.premiumExtra>0&&<small>{draft.pizzaPricing==='maior_valor'?'Vale o maior acréscimo entre os sabores escolhidos.':'O acréscimo é dividido entre as partes da pizza.'}</small>}</div><label className="switch-label"><input type="checkbox" checked={f.active} onChange={e=>patch('flavors',i,{active:e.target.checked})}/><span>{f.active?'Ativo':'Pausado'}</span></label></div>)}</div>}
   {tab==='products'&&<div className="catalog-list">{draft.products.map((p,i)=>matches(p.name)&&<div className="catalog-edit-row compact" key={p.id}><div className="catalog-fields"><label>Nome<input value={p.name} maxLength={120} onChange={e=>patch('products',i,{name:e.target.value})}/></label><div className="form-grid"><label>Categoria<select value={p.category} onChange={e=>patch('products',i,{category:e.target.value})}><option>Bebidas</option><option>Sucos da fruta</option><option>Sucos de polpa</option></select></label><label>Preço de venda<PriceInput value={p.price} onChange={n=>patch('products',i,{price:n??0})}/></label></div></div><label className="switch-label"><input type="checkbox" checked={p.active} onChange={e=>patch('products',i,{active:e.target.checked})}/><span>{p.active?'Ativo':'Pausado'}</span></label></div>)}</div>}
   {tab==='sizes'&&<PizzaPriceAdjustment sizes={draft.sizes} onApply={sizes=>{setDraft(current=>({...current,sizes}));setSuccess(false);}}/>}
   {tab==='sizes'&&<div className="catalog-list">{draft.sizes.map((s,i)=>matches(s.name)&&<div className="catalog-edit-row" key={s.id}><div className="catalog-fields"><div className="form-grid"><label>Nome do tamanho<input value={s.name} maxLength={120} onChange={e=>patch('sizes',i,{name:e.target.value})}/></label><label>Preço base<PriceInput value={s.price} onChange={n=>patch('sizes',i,{price:n??0})}/></label></div><div className="form-grid"><label>Fatias<input type="number" value={s.slices} min={1} max={30} onChange={e=>patch('sizes',i,{slices:Number(e.target.value)})}/></label><label>Máximo de sabores<input type="number" value={s.maxFlavors} min={1} max={6} onChange={e=>patch('sizes',i,{maxFlavors:Number(e.target.value)})}/></label></div></div><label className="switch-label"><input type="checkbox" checked={s.active} onChange={e=>patch('sizes',i,{active:e.target.checked})}/><span>{s.active?'Ativo':'Pausado'}</span></label></div>)}</div>}

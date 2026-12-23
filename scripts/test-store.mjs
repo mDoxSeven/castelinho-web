@@ -28,12 +28,21 @@ async function call(path,method='GET',value,jar=anonymous,extra={}){
 const account=async jar=>(await (await call('account','GET',undefined,jar)).json());
 const address={label:'Casa',street:'Rua de teste',number:'10',complement:'',reference:'',neighborhood:'Centro',city:'Cidade de teste',state:'SE',postalCode:'49000000',zoneId:'centro',isDefault:true};
 let aliceId,bobId,addressId,orderId,orderToken;
+test('retirada tem a etapa Pronto e entrega segue direto do preparo para Entregue',()=>{
+  assert.deepEqual(domain.orderSteps('delivery'),['received','preparing','completed']);
+  assert.deepEqual(domain.orderSteps('pickup'),['received','preparing','ready','completed']);
+  assert.equal(domain.orderStatusLabel('completed','pickup'),'Entregue');
+  assert.deepEqual(domain.nextOrderStatuses('received','delivery'),['preparing','cancelled']);
+  assert.deepEqual(domain.nextOrderStatuses('confirmed','pickup'),['preparing','cancelled']);
+  assert.deepEqual(domain.nextOrderStatuses('out_for_delivery','delivery'),['completed','cancelled']);
+  assert.deepEqual(domain.nextOrderStatuses('ready','delivery'),['completed','cancelled']);
+});
 test('valores do cardápio e limites por tamanho são preservados',()=>{
   const pizza=(sizeId,flavorIds)=>domain.priceCart([{kind:'pizza',sizeId,flavorIds,borderId:null,quantity:1}],domain.defaultCatalog).subtotal;
-  assert.equal(domain.defaultCatalog.flavors.length,67);assert.equal(domain.defaultCatalog.products.length,53);
-  assert.equal(pizza('pequena',['salgada-44']),5000);assert.equal(pizza('pequena',['salgada-1','salgada-44']),9000);
-  assert.equal(pizza('grande',['salgada-1','salgada-44','salgada-21']),10500);
-  assert.equal(pizza('pequena',['salgada-44','salgada-1']),9000);
+  assert.equal(domain.defaultCatalog.flavors.length,67);assert.equal(domain.defaultCatalog.products.length,57);
+  assert.equal(pizza('pequena',['salgada-44']),5000);assert.equal(pizza('pequena',['salgada-1','salgada-44']),7000);
+  assert.equal(pizza('grande',['salgada-1','salgada-44','salgada-21']),7833);
+  assert.equal(pizza('pequena',['salgada-44','salgada-1']),7000);
   assert.equal(pizza('pequena',['salgada-1','salgada-23']),9000);
   const catalog=structuredClone(domain.defaultCatalog);
   catalog.flavors.find(f=>f.id==='salgada-23').premiumExtra=1500;
@@ -41,8 +50,8 @@ test('valores do cardápio e limites por tamanho são preservados',()=>{
   const mixed={kind:'pizza',sizeId:'pequena',flavorIds:['salgada-23','salgada-1'],borderId:'teste',quantity:2};
   const simple={...mixed,flavorIds:['salgada-44'],borderId:null,quantity:1};
   const order=domain.priceCart([mixed,simple],catalog,'coca');
-  assert.equal(order.items[0].unitPrice,9800);
-  assert.equal(order.subtotal,24900);
+  assert.equal(order.items[0].unitPrice,8550);
+  assert.equal(order.subtotal,22400);
   assert.throws(()=>pizza('pequena',['salgada-1','salgada-44','salgada-21']));
 });
 test('uma bebida promocional por pedido com pizza, sem alterar bebidas vendidas à parte',()=>{
@@ -173,7 +182,7 @@ test('cadastro da equipe exige administrador e não gera cadastro de cliente',as
 test('funções limitam as APIs; a cozinha não recebe dados financeiros nem endereço',async()=>{
   for(const jar of [attendant,cook])for(const path of ['admin/reports','admin/customers','admin/team','admin/integrations'])assert.equal((await call(path,'GET',undefined,jar)).status,403);
   assert.equal((await call('admin/settings','PUT',domain.defaultSettings,attendant)).status,403);
-  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'confirmed'},attendant)).status,200);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'confirmed'},attendant)).status,409);
   const kitchen=(await (await call('admin/orders','GET',undefined,cook)).json()).orders;
   assert.equal(kitchen.length,1);assert.equal(kitchen[0].public_id,orderId);
   for(const field of ['email','phone','address','total','subtotal','payment_status','payment_method'])assert.equal(field in kitchen[0],false);
@@ -181,7 +190,7 @@ test('funções limitam as APIs; a cozinha não recebe dados financeiros nem end
   assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'paid'},cook)).status,403);
   assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'cancelled'},cook)).status,403);
   assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'preparing'},cook)).status,200);
-  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'ready'},cook)).status,200);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'ready'},cook)).status,409);
   assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'completed'},cook)).status,403);
 });
 test('mudanças de função, desativação e redefinição de senha encerram sessões',async()=>{
@@ -271,7 +280,8 @@ test('histórico paginado e atualização incremental não perdem nem duplicam m
 });
 test('cozinha perde acesso ao pedido fora da fila e acessos desativados não podem conversar',async()=>{
   assert.equal((await call(staffRoom(),'POST',{body:'Sua pizza está pronta.',clientKey:crypto.randomUUID()},chatKitchen)).status,201);
-  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'out_for_delivery'},attendant)).status,200);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'out_for_delivery'},attendant)).status,409);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'completed'},attendant)).status,200);
   assert.equal((await call(staffRoom(),'GET',undefined,chatKitchen)).status,404);
   assert.equal((await call(staffRoom(),'POST',{body:'Mensagem fora da fila',clientKey:crypto.randomUUID()},chatKitchen)).status,404);
   assert.equal((await (await call('admin/chat/inbox','GET',undefined,chatKitchen)).json()).rooms.some(row=>row.id===orderId),false);
@@ -292,7 +302,7 @@ test('a via de entrega exige confirmação e usa a forma de pagamento com seu va
   assert.equal((await call('staff-auth/sign-in/email','POST',{email:kitchenAccount.email,password},printKitchen)).status,200);
   const order=await call('orders','POST',{
     key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Ana QA',phone:'11999999999',email:'ana@example.test',
-    address:'',addressId:deliveryAddress.id,zoneId:'centro',mode:'delivery',paymentMethod:'cash',note:'',consent:true,expectedTotal:9500,
+    address:'',addressId:deliveryAddress.id,zoneId:'centro',mode:'delivery',paymentMethod:'cash',note:'',consent:true,expectedTotal:7500,
     items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-1','salgada-44'],borderId:null,quantity:1}],
   },alice);
   assert.equal(order.status,201,await order.clone().text());
@@ -309,19 +319,21 @@ test('a via de entrega exige confirmação e usa a forma de pagamento com seu va
   const cashLines=receiptLines({...cashCopy.order,address:cashCopy.order.address+' · Referência: Portão azul'},cashCopy.settings,80).map(line=>line.text);
   assert.ok(cashLines.includes('ENDEREÇO DE ENTREGA'));
   assert.ok(cashLines.includes('REF: Portão azul'));
-  assert.ok(cashLines.some(line=>/^A RECEBER NA ENTREGA\s+R\$\s*95,00$/.test(line)));
-  assert.ok(cashLines.some(line=>/^LEVAR TROCO\s+R\$\s*5,00$/.test(line)));
+  assert.ok(cashLines.some(line=>/^A RECEBER NA ENTREGA\s+R\$\s*75,00$/.test(line)));
+  assert.ok(cashLines.some(line=>/^LEVAR TROCO\s+R\$\s*25,00$/.test(line)));
   assert.equal(cashLines.filter(line=>line.startsWith('1/2 ')).length,2);
-  for(let i=0;i<2;i++)assert.equal((await (await payment('credit')).json()).total,9975);
+  for(let i=0;i<2;i++)assert.equal((await (await payment('credit')).json()).total,7875);
   const creditCopy=await (await receipt()).json();
   const creditLines=receiptLines(creditCopy.order,creditCopy.settings,80).map(line=>line.text);
-  assert.ok(creditLines.some(line=>/^Crédito \+5%\s+R\$\s*4,75$/.test(line)));
+  assert.ok(creditLines.some(line=>/^Crédito \+5%\s+R\$\s*3,75$/.test(line)));
   assert.ok(creditLines.every(line=>!line.startsWith('LEVAR TROCO')));
-  assert.equal((await (await payment('debit')).json()).total,9500);
-  assert.equal((await call(path,'PATCH',{action:'status',status:'confirmed'},attendant)).status,200);
+  assert.equal((await (await payment('debit')).json()).total,7500);
+  assert.equal((await call(path,'PATCH',{action:'status',status:'preparing'},attendant)).status,200);
+  assert.equal((await call(path,'PATCH',{action:'status',status:'ready'},attendant)).status,409);
+  assert.equal((await call(path,'PATCH',{action:'status',status:'completed'},attendant)).status,409);
   const printed=await (await receipt()).json();
   assert.equal(printed.order.payment_method,'debit');
-  assert.equal(printed.order.total,9500);
+  assert.equal(printed.order.total,7500);
   assert.match(printed.order.address,/Rua de teste/);
   assert.equal(printed.order.items[0].flavors.length,2);
   assert.ok(!('email' in printed.order));
@@ -434,7 +446,7 @@ test('Pix exige HTTPS e ativação, rejeita assinatura inválida e confirma apen
     assert.equal((await notify(signature)).status,409);
     amount=order.total;
     for(let i=0;i<2;i++)assert.equal((await notify(signature)).status,200);
-    assert.deepEqual({...db.prepare("SELECT status,payment_status FROM orders WHERE provider_id='12345'").get()},{status:'confirmed',payment_status:'paid'});
+    assert.deepEqual({...db.prepare("SELECT status,payment_status FROM orders WHERE provider_id='12345'").get()},{status:'received',payment_status:'paid'});
   }finally{globalThis.fetch=original;process.env.APP_URL=origin;update.run(JSON.stringify(settings));}
 });
 test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedido com a chave',async()=>{
@@ -478,6 +490,13 @@ test('visitante retira ou recebe sem criar conta e só acompanha o próprio pedi
   const lines=receiptLines({...row,note:legacyNote,items:JSON.parse(row.items)},domain.defaultSettings,80).map(line=>line.text).join(' ');
   assert.match(lines,/Sem cebola/);
   assert.doesNotMatch(lines,/google\.com|Localização|-11\.27/);
+  const move=async status=>(await call('admin/'+path,'PATCH',{action:'status',status},manager)).status;
+  assert.equal(await move('preparing'),200);
+  assert.equal(await move('completed'),409);
+  assert.equal(await move('ready'),200);
+  assert.equal(await move('completed'),409);
+  assert.equal((await call('admin/'+path,'PATCH',{action:'paid'},manager)).status,200);
+  assert.equal(await move('completed'),200);
   const headers={'x-order-token':pickup.token},bad={'x-order-token':make().token};
   assert.equal((await call(path,'GET',undefined,anonymous,headers)).status,200);
   assert.equal((await call(path,'GET',undefined,bob,bad)).status,404);

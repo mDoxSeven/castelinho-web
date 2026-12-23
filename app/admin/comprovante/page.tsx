@@ -1,16 +1,8 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {api} from '@/lib/client';
-import {receiptLines,type ReceiptOrder} from '@/lib/print-domain';
-import type {Settings} from '@/lib/domain';
-import './receipt.css';
-
-type ReceiptData={
-  order:ReceiptOrder;
-  settings:Pick<Settings,'name'|'address'|'phone'>;
-  pixImage:string|null;
-  width:58|80;
-};
+import {receiptLines} from '@/lib/print-domain';
+import {ReceiptBody,printPreference,type ReceiptData} from './browser-print';
 
 export default function ReceiptPage(){
   const [error,setError]=useState('');
@@ -25,7 +17,8 @@ export default function ReceiptPage(){
       return;
     }
     api<ReceiptData>('admin/orders/'+id+'/receipt').then(receipt=>{
-      setWidth(receipt.width);
+      const device=printPreference();
+      setWidth(device.target==='browser'?device.width:receipt.width);
       setData(receipt);
     }).catch(e=>setError(e.message));
   },[]);
@@ -41,14 +34,6 @@ export default function ReceiptPage(){
     </div>
     {error&&<p role="alert">{error}</p>}
     {!data&&!error&&<p>Carregando pedido.</p>}
-    {lines&&<article>
-      <img src="/logo-cupom.png" alt="Castelinho"/>
-      <div className="receipt-lines">
-        {lines.map((line,i)=>line.style==='rule'
-          ? <hr key={i}/>
-          : <div key={i} className={line.style}>{line.text||'\u00a0'}</div>)}
-      </div>
-      {data?.pixImage&&<img className="receipt-pix" src={'data:image/png;base64,'+data.pixImage} alt="QR Code do Pix"/>}
-    </article>}
+    {lines&&<ReceiptBody lines={lines} pixImage={data?.pixImage}/>}
   </main>;
 }

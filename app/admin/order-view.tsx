@@ -1,22 +1,18 @@
 'use client';
 import {useState} from 'react';
-import {LuArrowRight,LuBike,LuCheck,LuChefHat,LuClipboardList,LuCookingPot,LuPackageCheck,LuShoppingBag,LuWallet,LuUser} from 'react-icons/lu';
-import {formatMoney as money,nextStatus,orderStatusLabel,paymentLabels} from '@/lib/domain';
+import {LuArrowRight,LuBike,LuCheck,LuClipboardList,LuCookingPot,LuPackageCheck,LuShoppingBag,LuWallet,LuUser} from 'react-icons/lu';
+import {formatMoney as money,nextOrderStatuses,orderStage,orderSteps,orderStatusLabel,paymentLabels} from '@/lib/domain';
 import {can,type StaffMember} from '@/lib/staff-domain';
 import {OrderChat} from '../order-chat';
 import {Modal} from '../modal';
 import {DeliveryPaymentForm,PrintActions} from './operation';
 import './order-view.css';
 
-const stages=[
-  ['received','Recebido',LuClipboardList],['confirmed','Cozinha',LuChefHat],
-  ['preparing','Em preparo',LuCookingPot],['ready','Pronto',LuShoppingBag],
-  ['out_for_delivery','Em rota',LuBike],['completed','Entregue',LuPackageCheck]
-] as const;
-const verbs:Record<string,string>={confirmed:'Enviar à cozinha',preparing:'Iniciar preparo',ready:'Marcar como pronto',out_for_delivery:'Enviar para entrega',completed:'Confirmar entrega'};
+const stageIcons:Record<string,typeof LuClipboardList>={received:LuClipboardList,preparing:LuCookingPot,ready:LuShoppingBag,completed:LuPackageCheck};
+const verbs:Record<string,string>={preparing:'Iniciar preparo',ready:'Marcar como pronto',completed:'Confirmar entrega'};
 const payments:Record<string,string>={paid:'Pago',pending:'Pendente',refunded:'Estornado',charged_back:'Contestado',rejected:'Recusado',cancelled:'Cancelado'};
 function advance(order:any){
-  const target=nextStatus[order.status]?.find(s=>s!=='cancelled'&&(order.mode==='delivery'||s!=='out_for_delivery'));
+  const target=nextOrderStatuses(order.status,order.mode).find(s=>s!=='cancelled');
   return {target,label:target==='completed'&&order.mode==='pickup'?'Confirmar retirada':target?verbs[target]:''};
 }
 export function nextHint(order:any){
@@ -27,8 +23,8 @@ type Props={order:any;staff:StaffMember;busy:boolean;onClose:()=>void;onUpdate:(
 export function OrderView({order:o,staff,busy,onClose,onUpdate,onPayment}:Props){
   const [error,setError]=useState(''),[editing,setEditing]=useState(false);
   const kitchen=staff.role==='cozinha',delivery=o.mode==='delivery',paid=o.payment_status==='paid';
-  const steps=stages.filter(([id])=>delivery||id!=='out_for_delivery');
-  const current=steps.findIndex(([id])=>id===o.status);
+  const steps=orderSteps(o.mode);
+  const current=steps.indexOf(orderStage(o.status,o.mode));
   const {target,label}=advance(o);
   const needsPayment=target==='completed'&&!paid;
   const manual=!kitchen&&can(staff,'payments')&&!paid&&o.status!=='cancelled'&&['cash','credit','debit'].includes(o.payment_method);
@@ -51,8 +47,10 @@ export function OrderView({order:o,staff,busy,onClose,onUpdate,onPayment}:Props)
           {canAdvance&&(needsPayment?manual?receive:<small>Aguardando confirmação do pagamento</small>:
             <button key={target} className="btn primary" disabled={busy} onClick={event=>{if(event.detail<2)void change(target);}}>{busy?'Atualizando…':label}<LuArrowRight/></button>)}
         </div>
-        {current>=0&&<ol className="ov-steps" aria-label="Etapas do pedido">{steps.map(([id,name,Icon],i)=>
-          <li key={id} aria-label={!delivery&&id==='completed'?'Retirado':name} aria-current={i===current?'step':undefined} className={i<current?'done':''}><span>{i<current?<LuCheck/>:<Icon/>}</span>{!delivery&&id==='completed'?'Retirado':name}</li>)}</ol>}
+        {current>=0&&<ol className="ov-steps" aria-label="Etapas do pedido">{steps.map((id,i)=>{
+          const Icon=stageIcons[id];
+          return <li key={id} aria-current={i===current?'step':undefined} className={i<current?'done':''}><span>{i<current?<LuCheck/>:<Icon/>}</span>{orderStatusLabel(id,o.mode)}</li>;
+        })}</ol>}
         {o.status==='awaiting_payment'&&<p>O pedido seguirá para a cozinha quando o Pix for aprovado.</p>}
         {needsPayment&&!kitchen&&<p>Confirme o pagamento antes de finalizar a {delivery?'entrega':'retirada'}.</p>}
       </section>
@@ -87,8 +85,7 @@ export function OrderView({order:o,staff,busy,onClose,onUpdate,onPayment}:Props)
         </div>}
       </div>
       <OrderChat orderId={o.public_id} audience="staff"/>
-      <footer>{!kitchen&&can(staff,'cancel')&&nextStatus[o.status]?.includes('cancelled')&&<button className="text-button" disabled={busy} onClick={()=>change('cancelled')}>Cancelar pedido</button>}
-        {delivery&&o.status==='ready'&&!kitchen&&<button className="text-button" disabled={busy||!paid} title={!paid?'Confirme o pagamento antes de concluir':undefined} onClick={()=>change('completed')}>Já foi entregue</button>}
+      <footer>{!kitchen&&can(staff,'cancel')&&nextOrderStatuses(o.status,o.mode).includes('cancelled')&&<button className="text-button" disabled={busy} onClick={()=>change('cancelled')}>Cancelar pedido</button>}
       </footer>
     </div>
   </Modal>;

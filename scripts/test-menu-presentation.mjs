@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { createElement } from 'react';
+import { DatabaseSync } from 'node:sqlite';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 await mkdir('outputs/tests', { recursive: true });
@@ -12,6 +13,50 @@ await build({ stdin: { contents: "export * from './lib/menu-presentation';export
 const { beverageGroup, beverageGroups, beverageEntries, chooseJuiceVariant, priceCart, BeverageCard, getFlavorImage, normalizeMenuText } = await import(pathToFileURL(resolve('outputs/tests/menu-presentation.mjs')).href);
 const menu = JSON.parse(await readFile('lib/menu.json', 'utf8'));
 const images = JSON.parse(await readFile('lib/flavor-images.json', 'utf8'));
+
+test('atualização das latas mantém o preço e a disponibilidade da loja sem duplicar produtos',async()=>{
+  const db=new DatabaseSync(':memory:');
+  try{
+    const migration=await readFile('drizzle/0009_soda_cans.sql','utf8');
+    db.exec('CREATE TABLE configuration(key TEXT PRIMARY KEY,value TEXT)');
+    const original={id:'bebida-0',name:'Refrigerantes em lata',category:'Bebidas',price:800,active:false};
+    const bottle={id:'bebida-1',name:'Coca-Cola 1 litro',category:'Bebidas',price:1300,active:true};
+    const saved={drinkPromo:false,products:[original,bottle]};
+    db.prepare("INSERT INTO configuration VALUES ('catalog',?)").run(JSON.stringify(saved));
+    db.exec(migration);
+    db.exec(migration);
+    const after=JSON.parse(db.prepare('SELECT value FROM configuration').get().value);
+    assert.equal(after.drinkPromo,false);
+    assert.equal(after.products.length,6);
+    assert.deepEqual(after.products.at(-1),bottle);
+    assert.deepEqual(after.products.slice(0,5),menu.products.slice(0,5).map(p=>({...p,price:800,active:false})));
+    original.name='Chá gelado';
+    db.prepare("UPDATE configuration SET value=? WHERE key='catalog'").run(JSON.stringify(saved));
+    db.exec(migration);
+    assert.deepEqual(JSON.parse(db.prepare('SELECT value FROM configuration').get().value),saved);
+  }finally{db.close();}
+});
+
+test('as cinco latas têm fotos próprias e não substituem garrafas da promoção', async () => {
+  const cans=menu.products.filter(p=>p.active&&/lata/i.test(p.name));
+  assert.deepEqual(cans.map(p=>p.name),['Guaraná Antarctica lata 350 ml','Coca-Cola lata 350 ml','Coca-Cola Zero lata 350 ml','Fanta Laranja lata 350 ml','Fanta Uva lata 350 ml']);
+  assert.equal(cans[1].price,cans[2].price);
+  const srcs=new Set();
+  for(const product of cans){
+    const entry=beverageEntries([product])[0];
+    const markup=renderToStaticMarkup(createElement(BeverageCard,{entry,onAdd(){}}));
+    const src=markup.match(/<img [^>]*src="([^"]+)"/)?.[1];
+    assert.ok(src,product.name);
+    srcs.add(src);
+    await access('public'+src);
+    assert.equal(priceCart([{kind:'product',productId:product.id,quantity:1}],menu).subtotal,product.price);
+  }
+  assert.equal(srcs.size,5);
+  for(const [drink,id] of [['guarana','bebida-2'],['coca','bebida-1']]){
+    const order=priceCart([{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1}],menu,drink);
+    assert.equal(order.items.at(-1).productId,id);
+  }
+});
 
 test('all active beverages belong to one visible subcategory, with no lost or repeated products', () => {
   const active = menu.products.filter(product => product.active);
@@ -53,7 +98,7 @@ test('editing ingredients, name or category hides an obsolete illustration', () 
 
 test('48 juice variants become 13 flavor cards, retaining every original product ID', () => {
   const entries = beverageEntries(menu.products), juices = entries.filter(entry => entry.kind === 'juice');
-  assert.equal(entries.length, 18);
+  assert.equal(entries.length, 22);
   assert.equal(juices.length, 13);
   assert.equal(juices.filter(entry => entry.category === 'Sucos de polpa').length, 11);
   assert.equal(juices.filter(entry => entry.category === 'Sucos da fruta').length, 2);

@@ -598,7 +598,35 @@
   "products": [
     {
       "id": "bebida-0",
-      "name": "Refrigerantes em lata",
+      "name": "Guaraná Antarctica lata 350 ml",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "lata-coca-cola",
+      "name": "Coca-Cola lata 350 ml",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "lata-coca-cola-zero",
+      "name": "Coca-Cola Zero lata 350 ml",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "lata-fanta-laranja",
+      "name": "Fanta Laranja lata 350 ml",
+      "price": 600,
+      "category": "Bebidas",
+      "active": true
+    },
+    {
+      "id": "lata-fanta-uva",
+      "name": "Fanta Uva lata 350 ml",
       "price": 600,
       "category": "Bebidas",
       "active": true

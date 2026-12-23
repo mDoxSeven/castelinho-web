@@ -38,6 +38,7 @@
 .beverage-grid .drink-icon{width:64px;height:84px;flex-shrink:0;border-radius:10px;background:#eff4e9}
 .beverage-grid .drink-product-photo{display:block;width:64px;height:84px;flex-shrink:0;object-fit:contain;border-radius:10px;background:#200607}
 .beverage-grid .drink-product-packshot{object-fit:cover;background:#fff}
+.beverage-grid .drink-product-photo[src$="-lata-splash.webp"]{height:80px;object-fit:cover}
 .beverage-grid .add-button{flex-shrink:0;width:44px;height:44px;border-radius:10px}
 .beverage-grid .juice-card{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:12px}
 .juice-card-heading{display:flex;align-items:center;gap:13px}

@@ -6,13 +6,18 @@
 .receipt-controls button,.receipt-controls select{padding:8px;border:1px solid #bbb;border-radius:5px}
 .receipt-document article>img{display:block;width:36mm;height:auto;margin:0 auto 8px;image-rendering:pixelated}
 .receipt-lines{font-size:8.5pt;font-weight:700;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.paper-80 .receipt-lines .long-line{font-size:7.2pt}
 .paper-58 .receipt-lines{font-size:7.5pt}
 .receipt-lines .center,.receipt-lines .heading,.receipt-lines .pizza-size{text-align:center}
 .receipt-lines .heading,.receipt-lines .pizza-size{font-size:1.45em;line-height:1.16;break-after:avoid}
 .receipt-lines hr{height:0;border:0;border-top:1pt solid #000;margin:1.3mm 0}
 .receipt-document article>.receipt-pix{width:36mm;margin:3mm auto;break-inside:avoid}
+.local-receipt{display:none}
 @media print{
   @page{margin:3mm}
+  body.printing-local-receipt{overflow:visible!important;margin:0;padding:0}
+  body.printing-local-receipt>:not(.local-receipt){display:none!important}
+  body.printing-local-receipt>.local-receipt{display:block!important}
   .receipt-controls{display:none}
   .receipt-document{margin:0;padding:0}
   .receipt-document.paper-80{width:74mm}

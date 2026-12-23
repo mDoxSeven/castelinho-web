@@ -42,7 +42,7 @@
   .ov-top .btn{width:100%;font-size:.9rem;white-space:normal}
   .ov-steps{margin-top:15px}
   .ov-steps li{font-size:.68rem}
-  .ov-steps li:not([aria-current]){font-size:0}
+  .ov-steps li{padding-inline:1px;overflow-wrap:anywhere}
   .ov-steps span{width:27px;height:27px;font-size:14px}
   .ov-steps li:not(:last-child):after{top:13px}
 }

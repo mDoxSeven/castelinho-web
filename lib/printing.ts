@@ -31,7 +31,7 @@ export async function queueAutomaticPrints(){
   ).all(settings.enabledSince,settings.enabledSince) as {id:number;status:string;mode:string;payment_status:string;delivery_payment_confirmed:number}[];
   for(const o of orders){
     if(receiptNeedsPaymentConfirmation(o))continue;
-    const early=settings.autoKitchen&&(settings.kitchenTrigger==='received'||['confirmed','preparing','ready','out_for_delivery','completed'].includes(o.status));
+    const early=settings.autoKitchen&&(settings.kitchenTrigger==='received'||['preparing','ready','out_for_delivery','completed'].includes(o.status));
     if(early||settings.autoReceipt&&o.status==='completed')enqueuePrint(o.id,'receipt',settings,'cupom:'+o.id);
   }
 }

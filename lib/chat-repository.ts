@@ -5,7 +5,7 @@ import {HttpError,limit,digest,safeEqual} from './server';
 import {chatInput,chatReadInput,type ChatAudience,type ChatMessage,type ChatSummary} from './chat-domain';
 type Access={guest?:boolean;orderId:number;publicId:string;type:ChatAudience;id:string;name:string;role:string|null};
 type MessageRow={id:number;order_id:number;author_type:string;author_id:string;author_name:string;author_role:string|null;body:string;created_at:string};
-const kitchenStatuses=['confirmed','preparing','ready'];
+const kitchenStatuses=['received','confirmed','preparing','ready'];
 const firstName=(value:string)=>value.trim().split(/\s+/)[0]||'Equipe';
 function checkAccess(access:Access){
   const db=rawDatabase();const order=db.prepare('SELECT id,customer_id,status FROM orders WHERE id=?').get(access.orderId) as {id:number;customer_id:string|null;status:string}|undefined;
@@ -92,12 +92,12 @@ export async function markChatRead(request:Request,id:string,type:ChatAudience,v
 export async function chatInbox(request:Request){
   const staff=await requireStaff(request);const url=new URL(request.url);const rawPage=url.searchParams.get('page')??'0';
   if(!/^\d{1,4}$/.test(rawPage))throw new HttpError(400,'Página inválida.');const page=Number(rawPage);
-  const kitchen=staff.role==='cozinha'?" AND o.status IN ('confirmed','preparing','ready')":'';
+  const kitchen=staff.role==='cozinha'?" AND o.status IN ('received','confirmed','preparing','ready')":'';
   const base=` FROM orders o JOIN order_messages m ON m.id=(SELECT MAX(mm.id) FROM order_messages mm WHERE mm.order_id=o.id) LEFT JOIN order_chat_reads r ON r.order_id=o.id AND r.reader_type='staff' AND r.reader_id=? WHERE 1=1${kitchen}`;
   const unread="(SELECT COUNT(*) FROM order_messages unread WHERE unread.order_id=o.id AND unread.author_type='customer' AND unread.id>COALESCE(r.last_read_id,0))";
-  const db=rawDatabase();const rows=db.prepare('SELECT o.public_id,o.id,o.name,o.status,m.body,m.created_at,m.author_type,'+unread+' unread'+base+' ORDER BY m.id DESC LIMIT 51 OFFSET ?').all(staff.id,page*50) as any[];
+  const db=rawDatabase();const rows=db.prepare('SELECT o.public_id,o.id,o.name,o.status,o.mode,m.body,m.created_at,m.author_type,'+unread+' unread'+base+' ORDER BY m.id DESC LIMIT 51 OFFSET ?').all(staff.id,page*50) as any[];
   const total=db.prepare('SELECT COALESCE(SUM(n),0) totalUnread,COALESCE(SUM(CASE WHEN n>0 THEN 1 ELSE 0 END),0) unreadConversations FROM (SELECT '+unread+' n'+base+')').get(staff.id) as {totalUnread:number;unreadConversations:number};
-  return {...total,page,hasMore:rows.length>50,rooms:rows.slice(0,50).map(row=>({id:row.public_id,number:row.id,customerName:firstName(row.name),status:row.status,lastMessage:row.body.slice(0,150),lastAt:row.created_at,unread:row.unread,needsReply:row.author_type==='customer'}))};
+  return {...total,page,hasMore:rows.length>50,rooms:rows.slice(0,50).map(row=>({id:row.public_id,number:row.id,customerName:firstName(row.name),status:row.status,mode:row.mode,lastMessage:row.body.slice(0,150),lastAt:row.created_at,unread:row.unread,needsReply:row.author_type==='customer'}))};
 }
 export async function customerChatUnread(request:Request){
   const customer=await requireCustomer(request);

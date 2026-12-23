@@ -5,7 +5,7 @@ import {readChat,sendChat,markChatRead,chatInbox,customerChatUnread} from '@/lib
 import {currentStaff,requireStaff} from '@/lib/staff-auth';
 import {createStaff,listStaff,updateStaff,resetStaffPassword} from '@/lib/staff-repository';
 import { z } from 'zod';
-import { promoChoice,cartItemSchema,catalogSchema,promotionSchema,settingsSchema,priceCart,isOpen,nextStatus,creditSurcharge } from '@/lib/domain';
+import { promoChoice,cartItemSchema,catalogSchema,promotionSchema,settingsSchema,priceCart,isOpen,nextOrderStatuses,creditSurcharge } from '@/lib/domain';
 import { database,getSettings,getCatalog,getPromotion,setConfig,adminUser,pixAvailable,digest,safeEqual,HttpError,limit,mercadoPago,reconcile,publicOrder,runtime,siteOrigin,type Order } from '@/lib/server';
 import {currentCustomer,requireCustomer,customerAccount,googleAvailable,recoveryAvailable} from '@/lib/customer-auth';
 import {listAddresses,findAddress,saveAddress,deleteAddress,updateProfile,findCustomer,customerView} from '@/lib/customer-repository';
@@ -204,7 +204,7 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
       const permission:StaffPermission|undefined=deliveryPayment?'payments':path==='admin/store'?'store':path==='admin/delivery'?'delivery':path==='admin/catalog'||path==='admin/promotion'?'catalog':path==='admin/reports'?'reports':path.startsWith('admin/customers')?'customers':path.startsWith('admin/printing')||/^admin\/orders\/[a-f0-9-]{36}\/(print|receipt)$/.test(path)?'print':undefined;
       if(staff.role!=='admin'&&!operational&&path!=='admin/live'&&(!permission||!can(staff,permission)))throw new HttpError(403,'Sua função não tem permissão para essa operação.');
       if(path==='admin/live'&&method==='GET'){
-        const filter=staff.role==='cozinha'?"status IN ('confirmed','preparing','ready')":"status NOT IN ('completed','cancelled','awaiting_payment')";
+        const filter=staff.role==='cozinha'?"status IN ('received','confirmed','preparing','ready')":"status NOT IN ('completed','cancelled','awaiting_payment')";
         const result=await database().prepare('SELECT id,public_id,status,created_at FROM orders WHERE '+filter+' ORDER BY id DESC LIMIT 1000').all();
         const settings=await getSettings();
         return json({orders:result.results,open:isOpen(settings),settings,staff});
@@ -327,7 +327,7 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
       if(path==='admin/orders'&&method==='GET'){
         const range=dateRange(url);const page=Math.max(0,Math.min(10000,Number(url.searchParams.get('page')??0)||0));
         const kitchen=staff.role==='cozinha';
-        const filter=kitchen?" AND status IN ('confirmed','preparing','ready')":'';
+        const filter=kitchen?" AND status IN ('received','confirmed','preparing','ready')":'';
         const result=await database().prepare('SELECT * FROM orders WHERE created_at>=? AND created_at<?'+filter+' ORDER BY id DESC LIMIT 100 OFFSET ?').bind(...range,page*100).all<Order>();
         if(kitchen)return json({orders:result.results.map(o=>({id:o.id,public_id:o.public_id,name:o.name.split(' ')[0],created_at:o.created_at,mode:o.mode,note:customerNote(o.note),status:o.status,delivery_payment_confirmed:o.delivery_payment_confirmed,items:JSON.parse(o.items).map((item:any)=>({name:item.name,details:item.details,quantity:item.quantity}))})),hasMore:result.results.length===100});
         return json({orders:result.results.map(o=>({...o,...staffOrderDetails(o.note,o.guest_location),token_hash:undefined,request_hash:undefined,request_key:undefined,payment_data:undefined,items:JSON.parse(o.items)})),hasMore:result.results.length===100});
@@ -364,7 +364,7 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
           if(!result.meta.changes)throw new HttpError(409,'O pedido mudou. Confira a forma de pagamento.');
         }else{
           const status=input.status??'';
-          if(!nextStatus[order.status]?.includes(status)||status==='out_for_delivery'&&order.mode==='pickup')throw new HttpError(409,'Essa mudança de etapa não é permitida.');
+          if(!nextOrderStatuses(order.status,order.mode).includes(status))throw new HttpError(409,'Essa mudança de etapa não é permitida.');
           if(status==='completed'&&order.payment_status!=='paid')throw new HttpError(409,'Confirme o recebimento antes de concluir o pedido.');
           const result=await database().prepare("UPDATE orders SET status=?,updated_at=?,refund_needed=CASE WHEN ?='cancelled' AND payment_status='paid' THEN 1 ELSE refund_needed END WHERE public_id=? AND status=?").bind(status,now,status,order.public_id,order.status).run();
           if(!result.meta.changes)throw new HttpError(409,'O pedido foi atualizado. Recarregue a lista.');

@@ -1,0 +1,9 @@
+.pizza-pricing{padding:20px 24px;margin-bottom:20px}
+.pizza-pricing label{min-width:0}
+.pizza-pricing small{font-weight:400;color:#716b65;line-height:1.4}
+.pizza-pricing output{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:14px;padding:12px 16px;background:#eef6ed;border-radius:10px;color:#215938;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
+.pizza-pricing output strong{font-size:1rem;white-space:nowrap}
+@media(max-width:640px){
+  .pizza-pricing{padding:16px}
+  .pizza-pricing .form-grid{grid-template-columns:minmax(0,1fr)}
+}

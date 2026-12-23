@@ -7,6 +7,8 @@ const identified = {id:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),name:label,activ
 export const catalogSchema = z.object({
   drinkPromo:z.boolean().optional(),
   welcomeOfferEnabled:z.boolean().optional(),
+  pizzaPricing:z.enum(['proporcional','maior_valor','media_aritmetica']).default('proporcional'),
+  borderPricing:z.enum(['por_pizza','por_sabor']).default('por_pizza'),
   flavors:z.array(z.object({...identified,description:z.string().max(600),premiumExtra:money,category:z.enum(['Salgadas','Doces'])})).min(1).max(300),
   sizes:z.array(z.object({...identified,price:money.refine(v=>v>0),slices:z.number().int().min(1).max(30),maxFlavors:z.number().int().min(1).max(6)})).min(1).max(12),
   borders:z.array(z.object({...identified,price:money.nullable()})).max(40),
@@ -17,7 +19,7 @@ export const catalogSchema = z.object({
   if(c.flavors.some(f=>f.active)&&!c.sizes.some(s=>s.active))ctx.addIssue({code:'custom',message:'Mantenha pelo menos um tamanho ativo para oferecer pizzas.'});
 });
 export type Catalog = z.infer<typeof catalogSchema>;
-export const defaultCatalog = originalMenu as Catalog;
+export const defaultCatalog = catalogSchema.parse(originalMenu);
 export const promotionSchema=z.object({
   active:z.boolean(),
   title:z.string().trim().max(70),
@@ -56,6 +58,23 @@ export function promoDrinks(catalog:Catalog){
   const find=(pattern:RegExp)=>catalog.drinkPromo===false?undefined:catalog.products.find(p=>p.active&&pattern.test(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()));
   return {guarana:find(/^guarana +1 *(litro|l)$/i),coca:find(/^coca[- ]?cola +1 *(litro|l)$/i)};
 }
+export function pizzaPricingHint(catalog:Catalog){
+  if(catalog.pizzaPricing==='maior_valor')return 'Ao misturar sabores, você paga o preço inteiro do sabor mais caro.';
+  if(catalog.pizzaPricing==='media_aritmetica')return 'O preço é a média dos valores dos sabores escolhidos.';
+  return 'Cada sabor é cobrado pela sua parte da pizza.';
+}
+export function pizzaFlavorPrice(size:Catalog['sizes'][number],flavor:Catalog['flavors'][number]){
+  return size.price+flavor.premiumExtra;
+}
+export function pizzaBorderPrice(catalog:Catalog,border:Catalog['borders'][number]|null|undefined,flavorCount:number){
+  return (border?.price??0)*(catalog.borderPricing==='por_sabor'?Math.max(1,flavorCount):1);
+}
+function pizzaMixPrice(catalog:Catalog,prices:number[]){
+  if(catalog.pizzaPricing==='maior_valor')return Math.max(...prices);
+  // Como as frações são iguais, a soma proporcional e a média coincidem.
+  // Arredonde uma única vez por pizza para não perder centavos nas divisões.
+  return Math.round(prices.reduce((sum,price)=>sum+price,0)/prices.length);
+}
 export function priceCart(items:CartItem[],catalog:Catalog,drink:PromoChoice='sem'):{items:PricedItem[];subtotal:number}{
   if(!items.length||items.length>40)throw new Error('Sua sacola deve ter de 1 a 40 itens.');
   let count=0;
@@ -72,8 +91,8 @@ export function priceCart(items:CartItem[],catalog:Catalog,drink:PromoChoice='se
     if(flavors.some(f=>!f))throw new Error('Um sabor ficou indisponível. Atualize o cardápio.');
     const border=item.borderId?catalog.borders.find(b=>b.id===item.borderId&&b.active&&b.price!==null):null;
     if(item.borderId&&!border)throw new Error('Essa borda ainda não está disponível.');
-    const extra=Math.max(...flavors.map(f=>f!.premiumExtra));
-    const unitPrice=size.price+extra+(border?.price??0);
+    const prices=flavors.map(flavor=>pizzaFlavorPrice(size,flavor!));
+    const unitPrice=pizzaMixPrice(catalog,prices)+pizzaBorderPrice(catalog,border,flavors.length);
     return {kind:'pizza' as const,sizeId:size.id,sizeName:size.name,flavors:flavors.map(f=>({id:f!.id,name:f!.name,fraction:1/flavors.length})),name:`Pizza ${size.name}`,details:flavors.map(f=>f!.name).join(' / ')+(border?` · Borda ${border.name}`:''),quantity:item.quantity,unitPrice,total:unitPrice*item.quantity};
   });
   if(count>60)throw new Error('Para pedidos acima de 60 unidades, fale com a pizzaria.');
@@ -96,13 +115,26 @@ export function isOpen(settings:Settings,now=new Date()):boolean{
   const time=val('hour')+':'+val('minute');
   return settings.hours.some(h=>h.open<h.close?h.day===day&&time>=h.open&&time<h.close:(h.day===day&&time>=h.open)||((h.day+1)%7===day&&time<h.close));
 }
-export const statuses:Record<string,string>={awaiting_payment:'Aguardando Pix',received:'Recebido',confirmed:'Confirmado',preparing:'Em preparo',ready:'Pronto',out_for_delivery:'Saiu para entrega',completed:'Concluído',cancelled:'Cancelado'};
-export function orderStatusLabel(status:string,mode?:string){
-  if(mode==='delivery'&&status==='completed')return 'Entregue';
-  if(status==='confirmed')return 'Enviado à cozinha';
-  return statuses[status]??status;
+export const statuses:Record<string,string>={awaiting_payment:'Aguardando Pix',received:'Recebido',preparing:'Em preparo',ready:'Pronto',completed:'Entregue',cancelled:'Cancelado'};
+export function orderSteps(mode:string){
+  return mode==='pickup'?['received','preparing','ready','completed']:['received','preparing','completed'];
 }
-export const nextStatus:Record<string,string[]>={awaiting_payment:['cancelled'],received:['confirmed','cancelled'],confirmed:['preparing','cancelled'],preparing:['ready','cancelled'],ready:['out_for_delivery','completed','cancelled'],out_for_delivery:['completed','cancelled'],completed:[],cancelled:[]};
+// Pedidos anteriores ao fluxo simplificado mantêm os registros originais.
+export function orderStage(status:string,mode?:string){
+  if(status==='confirmed')return 'received';
+  if(status==='out_for_delivery'||status==='ready'&&mode==='delivery')return 'preparing';
+  return status;
+}
+export function orderStatusLabel(status:string,mode?:string){
+  if(status==='out_for_delivery')return 'Saiu para entrega';
+  return statuses[orderStage(status,mode)]??status;
+}
+export function nextOrderStatuses(status:string,mode:string):string[]{
+  if(status==='awaiting_payment')return ['cancelled'];
+  const steps=orderSteps(mode);
+  const index=steps.indexOf(orderStage(status,mode));
+  return index<0||index===steps.length-1?[]:[steps[index+1],'cancelled'];
+}
 export const paymentLabels:Record<string,string>={cash:'Dinheiro',pix:'Pix',credit:'Cartão de crédito',debit:'Cartão de débito'};
 export const creditSurcharge=(subtotalWithDelivery:number)=>Math.round(subtotalWithDelivery*5/100);
 export const formatMoney=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value/100);

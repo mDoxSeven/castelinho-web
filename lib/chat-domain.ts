@@ -5,5 +5,5 @@ export type ChatAudience='customer'|'staff';
 export type ChatMessage={id:number;body:string;author:string;authorRole:string;mine:boolean;createdAt:string};
 export type ChatSummary={latestId:number;unread:number;otherReadId:number};
 export type ChatPage=ChatSummary&{messages:ChatMessage[];hasMore:boolean};
-export type ChatRoom={id:string;number:number;customerName:string;status:string;lastMessage:string;lastAt:string;unread:number;needsReply:boolean};
+export type ChatRoom={id:string;number:number;customerName:string;status:string;mode:string;lastMessage:string;lastAt:string;unread:number;needsReply:boolean};
 export type ChatInbox={rooms:ChatRoom[];totalUnread:number;unreadConversations:number;page:number;hasMore:boolean};

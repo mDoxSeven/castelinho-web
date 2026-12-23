@@ -1,17 +1,16 @@
 'use client';
 import { useState } from 'react';
-import { LuPlus } from 'react-icons/lu';
+import { LuPlus, LuShoppingBag } from 'react-icons/lu';
 import { formatMoney } from '@/lib/domain';
 import { chooseJuiceVariant, normalizeMenuText, type BeverageEntry, type JuiceVariant } from '@/lib/menu-presentation';
 import { DrinkIcon } from './food-icon';
 
 const productPhotos: Record<string, { name: RegExp; file: string; packshot?: boolean; alt?: string }> = {
-  'bebida-0': {
-    name: /^refrigerantes? em lata$/,
-    file: 'guarana-antarctica-lata.webp',
-    packshot: true,
-    alt: 'Embalagem de Guaraná Antarctica como exemplo de refrigerante em lata',
-  },
+  'bebida-0': { name: /^guarana antarctica lata 350\s*ml$/, file: 'guarana-antarctica-lata-splash.webp', alt: 'Lata de Guaraná Antarctica de 350 ml' },
+  'lata-coca-cola': { name: /^coca[- ]cola lata 350\s*ml$/, file: 'coca-cola-lata-splash.webp', alt: 'Lata de Coca-Cola de 350 ml' },
+  'lata-coca-cola-zero': { name: /^coca[- ]cola zero lata 350\s*ml$/, file: 'coca-cola-zero-lata-splash.webp', alt: 'Lata de Coca-Cola Zero de 350 ml' },
+  'lata-fanta-laranja': { name: /^fanta laranja lata 350\s*ml$/, file: 'fanta-laranja-lata-splash.webp', alt: 'Lata de Fanta Laranja de 350 ml' },
+  'lata-fanta-uva': { name: /^fanta uva lata 350\s*ml$/, file: 'fanta-uva-lata-splash.webp', alt: 'Lata de Fanta Uva de 350 ml' },
   'bebida-1': { name: /^coca[- ]cola 1\s*(?:l|litro)$/, file: 'coca-cola-1l-pet.webp' },
   'bebida-2': {
     name: /^guarana(?: antarctica)? 1\s*(?:l|litro)$/,
@@ -53,12 +52,12 @@ export function BeverageCard({ entry, onAdd }: { entry: BeverageEntry; onAdd: (p
   if (entry.kind === 'juice') return <JuiceCard entry={entry} onAdd={onAdd} />;
   const { product } = entry;
   const photo = Object.hasOwn(productPhotos, product.id) ? productPhotos[product.id] : undefined;
-  return <article className="drink-card">
+  return <article className="drink-card drink-selectable">
     {photo?.name.test(normalizeMenuText(product.name))
       ? <img className={photo.packshot ? 'drink-product-photo drink-product-packshot' : 'drink-product-photo'} src={'/bebidas/' + photo.file} alt={photo.alt ?? ''} width={240} height={400} loading="lazy" decoding="async"/>
       : <div className="drink-icon"><DrinkIcon name={product.name} category={product.category} size={46}/></div>}
     <div className="drink-card-body"><h4>{product.name}</h4><span>{entry.category}</span><strong>{formatMoney(product.price)}</strong></div>
-    <button className="add-button" aria-label={'Adicionar ' + product.name} onClick={() => onAdd(product.id)}><LuPlus size={20}/></button>
+    <button type="button" className="drink-select" aria-label={'Adicionar ' + product.name + ' à sacola'} onClick={() => onAdd(product.id)}><LuShoppingBag size={18}/><span>Adicionar</span></button>
   </article>;
 }
 

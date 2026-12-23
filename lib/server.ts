@@ -23,7 +23,10 @@ export async function config<T>(key:string,fallback:T):Promise<T>{
   return row?JSON.parse(row.value):structuredClone(fallback);
 }
 export const getSettings=()=>config<Settings>('settings',defaultSettings);
-export const getCatalog=()=>config<Catalog>('catalog',defaultCatalog);
+export async function getCatalog(){
+  const catalog=await config<Catalog>('catalog',defaultCatalog);
+  return {...catalog,pizzaPricing:catalog.pizzaPricing??defaultCatalog.pizzaPricing,borderPricing:catalog.borderPricing??defaultCatalog.borderPricing};
+}
 export const getPromotion=()=>config<Promotion>('promotion',emptyPromotion);
 export async function setConfig(key:string,value:unknown){await database().prepare('INSERT INTO configuration(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key,JSON.stringify(value)).run();}
 export async function adminUser(request:Request){
@@ -54,7 +57,7 @@ export async function reconcile(order:Order,payment:Record<string,any>){
   const now=new Date().toISOString();
   if(payment.status==='approved'){
     // Never reopen cancelled/completed orders. Repeated callbacks cannot duplicate acceptance.
-    await database().prepare("UPDATE orders SET payment_status='paid',paid_at=COALESCE(paid_at,?),updated_at=?,refund_needed=CASE WHEN status='cancelled' THEN 1 ELSE refund_needed END,status=CASE WHEN status='awaiting_payment' THEN 'confirmed' ELSE status END WHERE public_id=? AND payment_status NOT IN ('refunded','charged_back')").bind(now,now,order.public_id).run();
+    await database().prepare("UPDATE orders SET payment_status='paid',paid_at=COALESCE(paid_at,?),updated_at=?,refund_needed=CASE WHEN status='cancelled' THEN 1 ELSE refund_needed END,status=CASE WHEN status='awaiting_payment' THEN 'received' ELSE status END WHERE public_id=? AND payment_status NOT IN ('refunded','charged_back')").bind(now,now,order.public_id).run();
   }else if(['refunded','charged_back'].includes(payment.status)){
     await database().prepare("UPDATE orders SET payment_status=?,refund_needed=0,status='cancelled',updated_at=? WHERE public_id=?").bind(payment.status,now,order.public_id).run();
   }else if(['rejected','cancelled'].includes(payment.status)){

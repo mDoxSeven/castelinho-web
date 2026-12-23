@@ -47,9 +47,19 @@ Cadastros de clientes e eventuais permissões antigas permanecem preservados no 
 
 Para preparar o primeiro responsável **na base separada da apresentação**, inicie a apresentação e execute manualmente `npm run admin:setup -- --presentation` em outro terminal local. Esse comando pede as credenciais escolhidas pelo responsável. Iniciar o site ou o túnel nunca cria contas ou senhas automaticamente. O acesso assim preparado pertence somente à apresentação; a instalação normal continua independente.
 
+## Preços, preparo e impressão
+
+Em **Cardápio**, escolha como cobrar pizzas com mais de um sabor e salve o cardápio. O padrão é proporcional. Uma metade de R$ 50 e outra de R$ 90 resultam em R$ 70. A média aritmética dá o mesmo resultado quando as partes são iguais. Em **Maior valor**, essa pizza custa R$ 90. A borda pode ser cobrada uma vez por pizza ou uma vez por sabor. Alterações de preço preservam os valores dos pedidos já registrados.
+
+Na entrega, o pedido passa por **Recebido → Em preparo → Entregue**. Na retirada, a equipe marca **Pronto** antes de entregar. O Pix entra em Recebido após a aprovação. A conclusão exige pagamento confirmado.
+
+Em **Operação e impressão**, selecione **Neste dispositivo pelo navegador** para imprimir no computador da pizzaria quando o site estiver em outro servidor ou aberto por túnel. Escolha **80 mm**, salve e clique em **Imprimir teste**. Selecione a impressora do PDV em **Destino** na janela do Chrome. A preferência de largura fica salva nesse navegador para o endereço atual do site. Cada impressão depende da confirmação na janela do navegador.
+
+Para imprimir automaticamente, use **No Windows do servidor** com uma impressora instalada nesse Windows. A preferência do navegador não desliga a impressão automática do servidor. Confira a fila antes de imprimir outra via.
+
 ## Chat dos pedidos
 
-O cliente abre **Falar com a equipe** no acompanhamento do pedido ou em Minha conta > Meus pedidos. As respostas geram contadores na conta. Funcionários usam **Conversas** ou o chat nos detalhes do pedido. A cozinha acessa apenas pedidos confirmados, em preparo ou prontos; atendimento e administração continuam atendendo as outras etapas.
+O cliente abre **Falar com a equipe** no acompanhamento do pedido ou em Minha conta > Meus pedidos. As respostas geram contadores na conta. Funcionários usam **Conversas** ou o chat nos detalhes do pedido. A cozinha acessa apenas pedidos recebidos, em preparo ou prontos para retirada. Atendimento e administração continuam atendendo as outras etapas.
 
 O histórico é privado por pedido e usa as sessões já existentes. Cada funcionário tem seu próprio marcador de leitura, e o cliente vê quando alguém da equipe visualizou a mensagem. Mensagens antigas podem ser carregadas pelo botão de histórico. O texto aceita até 2.000 caracteres; novas tentativas de envio não duplicam uma mensagem já recebida. Há limites de envio contra abuso.
 

@@ -1,11 +1,57 @@
-.flavor-options label.checked{background:#edf7ee;border-left:4px solid #277143;padding-left:9px}
-.flavor-options label.checked input{accent-color:#277143}
-.flavor-options label.unavailable{background:#f1f1ef;color:#777;cursor:not-allowed;opacity:.64}
-.flavor-options label.unavailable .flavor-visual{filter:grayscale(1)}
-.flavor-options label.unavailable input{cursor:not-allowed}
-.flavor-options:empty{display:none}
-.flavor-selected{display:inline-flex;align-items:center;gap:3px;margin:0 0 5px;color:#20703c;font-size:.8rem;font-weight:800}
-.flavor-limit-hint{padding:10px 12px;border-radius:8px;background:#f0f2ef;color:#4c5a4e;font-size:.85rem}
-.builder-selected-flavors{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.builder-selected-flavors button{display:inline-flex;align-items:center;gap:6px;min-height:36px;max-width:100%;padding:6px 10px;border:1px solid #c3dfc9;border-radius:18px;color:#20703c;background:#edf7ee;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
+.pizza-flavor-panel>h3{margin:0 0 6px;font-size:1.125rem;font-weight:650}
+.pizza-pricing-hint,.pizza-search-note{font-size:.9375rem;color:var(--muted);margin:0 0 10px}
+.pizza-search-tools{position:sticky;top:96px;z-index:4;display:flex;align-items:center;gap:12px;padding:10px 0;background:#fff;margin-bottom:6px}
+.pizza-search-tools .search-field{width:100%;max-width:480px;min-width:0;gap:8px;flex:1;padding:0 12px;border-color:#ccd7c7}
+.pizza-search-tools .search-field:focus-within{outline:2px solid #63946e;outline-offset:1px}
+.pizza-search-tools .search-field input:not([type=checkbox]){font-size:1rem;flex:1;min-height:44px}
+.pizza-search-tools .search-field button{padding:0;display:grid;place-items:center;min-width:40px;min-height:42px;margin-right:-10px;color:var(--green)}
+.pizza-search-tools svg{flex-shrink:0}
+.pizza-count{background:#edf5e8;color:var(--green);font-weight:600;padding:8px 12px;border-radius:20px;font-size:.9rem;white-space:nowrap}
+.pizza-menu-grid .menu-card,.beverage-grid .drink-selectable{position:relative;isolation:isolate;min-width:0;scroll-margin:84px 0 200px}
+.pizza-menu-grid .menu-card p{overflow-wrap:anywhere}
+.pizza-menu-grid .menu-card.checked{border-color:#28613b;background:#f2f8ee;box-shadow:0 0 0 1px #28613b}
+.pizza-menu-grid .menu-card.unavailable{opacity:.55;filter:grayscale(1);background:#f6f7f5;border-color:#e3e5df}
+.pizza-menu-grid .flavor-toggle{width:28px;height:28px;flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:2px solid #b1bfaa;color:#fff;background:#fff}
+.pizza-menu-grid .flavor-toggle[aria-pressed=true]{background:#28613b;border-color:#28613b}
+.pizza-menu-grid .flavor-toggle::after,.beverage-grid .drink-select::after{content:"";position:absolute;inset:0;z-index:1}
+.pizza-menu-grid .menu-card:has(button:focus-visible),.beverage-grid .drink-selectable:has(button:focus-visible){outline:3px solid #6c9862;outline-offset:3px}
+.beverage-grid .drink-select{padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--green);border-radius:9px;background:#edf5e8}
+.beverage-grid .drink-select span{font-size:.8rem;color:inherit;font-weight:600;margin:0}
+@media(hover:hover){
+  .pizza-menu-grid .menu-card:hover .flavor-toggle:enabled{border-color:#28613b}
+  .beverage-grid .drink-selectable:hover{border-color:#8aaa85}
+  .beverage-grid .drink-selectable:hover .drink-select{background:#28613b;color:#fff}
+}
+.pizza-review{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px));margin-top:14px;border:1px solid #d8e3d2;border-radius:14px;box-shadow:0 -5px 26px #26391812}
+.pizza-selection{flex:1;min-width:190px}
+.pizza-selection>small{display:block;color:#4c5a4e;font-size:.84rem;margin:4px 0 0}
+.builder-selected-flavors{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.builder-selected-flavors button{display:inline-flex;align-items:center;gap:5px;min-height:36px;max-width:100%;padding:6px 10px;border:1px solid #c3dfc9;border-radius:18px;color:#20703c;background:#edf7ee;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
+.builder-selected-flavors button:hover{border-color:#28613b}
 .builder-selected-flavors svg{flex-shrink:0}
+.pizza-review select{max-width:240px;padding:10px 32px 10px 11px;min-height:44px;font-size:1rem;background-position:right 10px center}
+.pizza-review .builder-bottom{border:0;padding:0;margin-left:auto}
+.pizza-review .builder-bottom>div{gap:2px}
+.pizza-review .builder-bottom small{font-size:.85rem}
+.pizza-review .builder-bottom strong{font-size:1.375rem;line-height:1.2;color:#263c23}
+@media(max-width:940px){
+  .pizza-review{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+  .pizza-review .builder-bottom{grid-column:1/-1;margin:0}
+  .pizza-selection{min-width:0}
+  .pizza-review select{max-width:220px}
+}
+@media(max-width:650px){
+  .pizza-search-tools{top:83px;gap:8px}
+  .pizza-count{font-size:.8rem;padding:8px}
+  .pizza-review{grid-template-columns:minmax(0,1fr);gap:8px;margin-inline:-8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .pizza-review select{width:100%;max-width:none;padding-block:8px}
+  .pizza-review .builder-bottom{gap:8px;flex-wrap:wrap}
+  .pizza-review .builder-bottom strong{font-size:1.25rem}
+  .builder-selected-flavors{max-height:82px;overflow:auto;overscroll-behavior:contain;padding:1px}
+  .builder-selected-flavors button{font-size:.83rem;padding:6px 9px}
+  .pizza-selection>small{font-size:.8125rem}
+  .pizza-menu-grid .menu-card{scroll-margin-bottom:250px}
+}
+@media(max-height:540px){
+  .pizza-search-tools,.pizza-review{position:static}
+}
