@@ -1,10 +1,11 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {api} from '@/lib/client';
-import {receiptLines} from '@/lib/print-domain';
+import {receiptLines,type ReceiptCopy} from '@/lib/print-domain';
 import {ReceiptBody,printPreference,type ReceiptData} from './browser-print';
 
 export default function ReceiptPage(){
+  const [kind,setKind]=useState<ReceiptCopy>('receipt');
   const [error,setError]=useState('');
   const [width,setWidth]=useState<58|80>(80);
   const [data,setData]=useState<ReceiptData|null>(null);
@@ -19,11 +20,13 @@ export default function ReceiptPage(){
     api<ReceiptData>('admin/orders/'+id+'/receipt').then(receipt=>{
       const device=printPreference();
       setWidth(device.target==='browser'?device.width:receipt.width);
+      const via=query.get('via');
+      if(via==='kitchen'||via==='delivery'&&receipt.order.mode==='delivery')setKind(via);
       setData(receipt);
     }).catch(e=>setError(e.message));
   },[]);
 
-  const lines=data?receiptLines(data.order,data.settings,width):null;
+  const lines=data?receiptLines(data.order,data.settings,width,kind):null;
   return <main className={'receipt-document paper-'+width}>
     <div className="receipt-controls">
       <a href="/admin">Voltar ao painel</a>
@@ -34,6 +37,6 @@ export default function ReceiptPage(){
     </div>
     {error&&<p role="alert">{error}</p>}
     {!data&&!error&&<p>Carregando pedido.</p>}
-    {lines&&<ReceiptBody lines={lines} pixImage={data?.pixImage}/>}
+    {lines&&<ReceiptBody lines={lines} pixImage={kind==='kitchen'?null:data?.pixImage}/>}
   </main>;
 }

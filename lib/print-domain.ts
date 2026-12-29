@@ -19,7 +19,9 @@ export function printablePixImage(order:{status?:unknown;payment_method?:unknown
 }
 export const printStatusLabels:Record<string,string>={pending:'Na fila',sending:'Enviando — confira a impressora',sent:'Enviado ao Windows',cancelled:'Cancelada — pedido cancelado',failed:'Falhou — confira antes de repetir'};
 const receiptText=(value:unknown)=>String(value??'').normalize('NFC').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g,'');
-export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'address'|'phone'>,width:58|80){
+export const copyLabels={receipt:'Via do cliente',kitchen:'Via da cozinha',delivery:'Via do entregador'};
+export type ReceiptCopy=keyof typeof copyLabels;
+export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'address'|'phone'>,width:58|80,copy:ReceiptCopy='receipt'){
   const columns=width===58?32:48;const lines:ReceiptLine[]=[];
   function line(value:unknown='',style?:ReceiptLine['style']){
     for(const paragraph of receiptText(value).split('\n')){
@@ -43,11 +45,13 @@ export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'a
   const pending=order.payment_status==='pending'&&order.status!=='cancelled';
   const total=order.total??0;
   line(settings.name,'heading');
+  line(copyLabels[copy].toLocaleUpperCase('pt-BR'),'center');
   line('PEDIDO #'+String(order.id).padStart(4,'0'),'heading');
   line(new Date(order.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),'center');
   line((delivery?'ENTREGA':'RETIRADA')+' · '+orderStatusLabel(order.status,order.mode),'center');
   rule();
   line('Cliente: '+order.name);
+  if(order.phone)line('Telefone: '+order.phone);
   if(delivery){
     line('ENDEREÇO DE ENTREGA','strong');
     const address=order.address??'';
@@ -57,28 +61,44 @@ export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'a
     if(order.neighborhood)line('Bairro: '+order.neighborhood);
     if(marker>=0)line('REF: '+address.slice(marker+referenceMarker.length),'strong');
   }
-  if(order.phone)line('Telefone: '+order.phone);
   rule();
+  const pizzas:ReceiptOrder['items']=[];
+  const drinks=new Map<string,ReceiptOrder['items'][number]>();
   for(const item of order.items){
+    if(item.sizeName||/^Pizza\s+/i.test(item.name)){pizzas.push(item);continue;}
+    const key=JSON.stringify([item.name,item.details,item.total==null?null:item.total/item.quantity]);
+    const previous=drinks.get(key);
+    if(!previous)drinks.set(key,{...item});
+    else{
+      previous.quantity+=item.quantity;
+      if(previous.total!=null)previous.total+=item.total??0;
+    }
+  }
+  let free=0,promo=0;
+  for(const item of [...pizzas,...drinks.values()]){
     const size=item.sizeName??(/^Pizza\s+(.+)$/i.exec(item.name)?.[1]);
     if(size){
       line(size.toLocaleUpperCase('pt-BR'),'pizza-size');
       if(item.quantity>1)line(item.quantity+'x Pizza','strong');
       const [flavorDetails,border]=item.details.split(' · Borda ');
       if(item.flavors?.length){
-        for(const flavor of item.flavors)line((flavor.fraction<1?'1/'+item.flavors.length+' ':'')+flavor.name);
+        for(const flavor of item.flavors)line((item.flavors.length===2?'1/2 ':'')+flavor.name);
       }else{
         const names=flavorDetails.split(' / ').filter(Boolean);
-        for(const name of names)line((names.length>1?'1/'+names.length+' ':'')+name);
+        for(const name of names)line((names.length===2?'1/2 ':'')+name);
       }
       if(border)line('Borda: '+border,'strong');
     }else{
       line(item.quantity+'x '+item.name);
-      if(item.details)line(item.details);
+      if(item.details==='Cortesia da pizzaria'){free+=item.quantity;line('BRINDE - GRÁTIS','strong');}
+      else if(item.details.startsWith('Promoção · Troca')){promo+=item.quantity;line('BEBIDA PROMOCIONAL','strong');}
+      else if(item.details)line(item.details);
     }
     if(item.total!=null)amount('Valor',item.total);
     rule();
   }
+  if(free)line('TOTAL DE REFRIS GRÁTIS: '+free,'strong');
+  if(promo)line('TOTAL DE REFRIS PROMO: '+promo,'strong');
   const note=customerNote(order.note);
   if(note){line('OBSERVAÇÕES','strong');line(note);rule();}
   amount('Itens',order.subtotal??0);

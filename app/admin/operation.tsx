@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {LuBell,LuVolume2,LuVolumeX,LuPrinter,LuStore} from 'react-icons/lu';
 import {api,type Store} from '@/lib/client';
 import {can,type StaffMember} from '@/lib/staff-domain';
-import {receiptLines,receiptNeedsPaymentConfirmation} from '@/lib/print-domain';
+import {copyLabels,type ReceiptCopy,receiptLines,receiptNeedsPaymentConfirmation} from '@/lib/print-domain';
 import {PrinterSettings} from './comprovante/printer-settings';
 import {printPreference,useBrowserPrint,type ReceiptData} from './comprovante/browser-print';
 import {creditSurcharge,formatMoney,paymentLabels,type Settings} from '@/lib/domain';
@@ -141,6 +141,7 @@ export function DeliveryPaymentForm({order,onSave}:{order:DeliveryPrintOrder;onS
 export function PrintActions({order,onError}:{order:{public_id:string;mode:string;status:string;payment_status?:string;delivery_payment_confirmed?:number};onError:(message:string)=>void}){
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
   const {printView,printLocal}=useBrowserPrint();
+  const [kind,setKind]=useState<ReceiptCopy>('receipt');
   async function print(){
     setBusy(true);
     setNotice('');
@@ -149,9 +150,9 @@ export function PrintActions({order,onError}:{order:{public_id:string;mode:strin
       const path='admin/orders/'+order.public_id;
       if(device.target==='browser'){
         const data=await api<ReceiptData>(path+'/receipt');
-        await printLocal({width:device.width,lines:receiptLines(data.order,data.settings,device.width),pixImage:data.pixImage});
+        await printLocal({width:device.width,lines:receiptLines(data.order,data.settings,device.width,kind),pixImage:kind==='kitchen'?null:data.pixImage});
       }else{
-        await api(path+'/print',{method:'POST',body:'{}'});
+        await api(path+'/print',{method:'POST',body:JSON.stringify({kind})});
         setNotice('Cupom colocado na fila. Confira o histórico em Operação e impressão.');
       }
     }catch(error){onError((error as Error).message);}
@@ -159,12 +160,15 @@ export function PrintActions({order,onError}:{order:{public_id:string;mode:strin
   }
   const blocked=receiptNeedsPaymentConfirmation(order);
   return <div className="print-actions">
-    <h3>Cupom do pedido</h3>
+    <h3>Impressão manual</h3>
     {blocked
       ? <p className="notice">Confirme a forma de pagamento da entrega para imprimir.</p>
       : <div className="operation-buttons">
+        <label>Via<select value={kind} disabled={busy} onChange={e=>setKind(e.target.value as ReceiptCopy)}>
+          {Object.entries(copyLabels).filter(([id])=>id!=='delivery'||order.mode==='delivery').map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select></label>
         <button className="btn secondary" disabled={busy} onClick={print}><LuPrinter/>Imprimir cupom</button>
-        <a target="_blank" rel="noreferrer" className="text-button" href={'/admin/comprovante?id='+order.public_id}>Prévia do cupom / PDF</a>
+        <a target="_blank" rel="noreferrer" className="text-button" href={'/admin/comprovante?id='+order.public_id+'&via='+kind}>Prévia do cupom / PDF</a>
       </div>}
     {printView}
     {notice&&<p role="status">{notice}</p>}

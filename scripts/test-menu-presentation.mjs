@@ -17,7 +17,7 @@ const images = JSON.parse(await readFile('lib/flavor-images.json', 'utf8'));
 test('atualização das latas mantém o preço e a disponibilidade da loja sem duplicar produtos',async()=>{
   const db=new DatabaseSync(':memory:');
   try{
-    const migration=await readFile('drizzle/0009_soda_cans.sql','utf8');
+    const migration=await readFile('drizzle/0009_soda_cans.sql','utf8')+'\n'+await readFile('drizzle/0010_products_array.sql','utf8');
     db.exec('CREATE TABLE configuration(key TEXT PRIMARY KEY,value TEXT)');
     const original={id:'bebida-0',name:'Refrigerantes em lata',category:'Bebidas',price:800,active:false};
     const bottle={id:'bebida-1',name:'Coca-Cola 1 litro',category:'Bebidas',price:1300,active:true};

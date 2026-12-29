@@ -49,9 +49,11 @@ Para preparar o primeiro responsável **na base separada da apresentação**, in
 
 ## Preços, preparo e impressão
 
-Em **Cardápio**, escolha como cobrar pizzas com mais de um sabor e salve o cardápio. O padrão é proporcional. Uma metade de R$ 50 e outra de R$ 90 resultam em R$ 70. A média aritmética dá o mesmo resultado quando as partes são iguais. Em **Maior valor**, essa pizza custa R$ 90. A borda pode ser cobrada uma vez por pizza ou uma vez por sabor. Alterações de preço preservam os valores dos pedidos já registrados.
+Nos tamanhos originais, o acréscimo de sabor especial (inteira / por sabor especial na mista) é de R$ 15 / 10 na pequena, R$ 20 / 15 na média e R$ 30 / 20 na grande. Três sabores usam o mesmo adicional por sabor especial de duas metades. A fração do relatório continua proporcional. O preço base e a borda são independentes. As políticas de média, proporcional e maior valor continuam disponíveis para tamanhos personalizados.
 
-Na entrega, o pedido passa por **Recebido → Em preparo → Entregue**. Na retirada, a equipe marca **Pronto** antes de entregar. O Pix entra em Recebido após a aprovação. A conclusão exige pagamento confirmado.
+Em **Pedidos**, abra o pedido, escolha a via do cliente, da cozinha ou do entregador e clique em **Imprimir cupom**. A via do entregador só aparece em entregas.
+
+Na entrega, o pedido passa por **Recebido → Em preparo → Enviado → Entregue**. Na retirada, a equipe marca **Pronto** antes de entregar. O Pix entra em Recebido após a aprovação. A conclusão exige pagamento confirmado.
 
 Em **Operação e impressão**, selecione **Neste dispositivo pelo navegador** para imprimir no computador da pizzaria quando o site estiver em outro servidor ou aberto por túnel. Escolha **80 mm**, salve e clique em **Imprimir teste**. Selecione a impressora do PDV em **Destino** na janela do Chrome. A preferência de largura fica salva nesse navegador para o endereço atual do site. Cada impressão depende da confirmação na janela do navegador.
 

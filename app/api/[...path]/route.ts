@@ -261,7 +261,12 @@ async function handle(request:Request,context:{params:Promise<{path:string[]}>})
           mode:order.mode,status:order.status,payment_status:order.payment_status,delivery_payment_confirmed:order.delivery_payment_confirmed,
         });
         if(pendingConfirmation)throw new HttpError(409,'Confirme a forma de pagamento antes de imprimir a entrega.');
-        if(receipt[2]==='print'&&method==='POST'){await limit(request,'printer-order',120);return json({id:enqueuePrint(order.id,'receipt',await getPrintSettings())},201);}
+        if(receipt[2]==='print'&&method==='POST'){
+          await limit(request,'printer-order',120);
+          const {kind}=z.object({kind:z.enum(['receipt','kitchen','delivery']).default('receipt')}).strict().parse(await body(request));
+          if(kind==='delivery'&&order.mode!=='delivery')throw new HttpError(400,'Pedido de retirada sem entregador.');
+          return json({id:enqueuePrint(order.id,kind,await getPrintSettings())},201);
+        }
         if(receipt[2]==='receipt'&&method==='GET'){
           const items=JSON.parse(order.items);const settings=await getSettings();
           const delivery=order.mode==='delivery';

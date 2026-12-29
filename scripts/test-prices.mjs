@@ -64,3 +64,14 @@ test('borda é cobrada por pizza ou por sabor antes de multiplicar a quantidade'
   assert.match(pizzaPricingHint({...catalog,pizzaPricing:'maior_valor'}),/mais caro/);
   assert.doesNotMatch(pizzaPricingHint({...catalog,pizzaPricing:'proporcional'}),/mais caro/);
 });
+
+test('tabela especial de inteira e mista por tamanho, inclusive com três sabores',()=>{
+  for(const [id,whole,mixed] of [['pequena',1500,1000],['media',2000,1500],['grande',3000,2000]]){
+    const sizes=[{...catalog.sizes[0],id,maxFlavors:id==='grande'?3:2}];
+    const price=(...ids)=>quote(ids,{sizes},{sizeId:id}).unitPrice;
+    assert.equal(price('f1'),5000+whole);
+    assert.equal(price('f0','f1'),5000+mixed);
+    assert.equal(price('f1','f2'),5000+mixed*2);
+    if(id==='grande')assert.equal(price('f0','f1','f2'),9000);
+  }
+});

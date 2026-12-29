@@ -28,30 +28,30 @@ async function call(path,method='GET',value,jar=anonymous,extra={}){
 const account=async jar=>(await (await call('account','GET',undefined,jar)).json());
 const address={label:'Casa',street:'Rua de teste',number:'10',complement:'',reference:'',neighborhood:'Centro',city:'Cidade de teste',state:'SE',postalCode:'49000000',zoneId:'centro',isDefault:true};
 let aliceId,bobId,addressId,orderId,orderToken;
-test('retirada tem a etapa Pronto e entrega segue direto do preparo para Entregue',()=>{
-  assert.deepEqual(domain.orderSteps('delivery'),['received','preparing','completed']);
+test('retirada tem a etapa Pronto e entrega passa por Enviado antes de Entregue',()=>{
+  assert.deepEqual(domain.orderSteps('delivery'),['received','preparing','out_for_delivery','completed']);
   assert.deepEqual(domain.orderSteps('pickup'),['received','preparing','ready','completed']);
   assert.equal(domain.orderStatusLabel('completed','pickup'),'Entregue');
   assert.deepEqual(domain.nextOrderStatuses('received','delivery'),['preparing','cancelled']);
   assert.deepEqual(domain.nextOrderStatuses('confirmed','pickup'),['preparing','cancelled']);
   assert.deepEqual(domain.nextOrderStatuses('out_for_delivery','delivery'),['completed','cancelled']);
-  assert.deepEqual(domain.nextOrderStatuses('ready','delivery'),['completed','cancelled']);
+  assert.deepEqual(domain.nextOrderStatuses('ready','delivery'),['out_for_delivery','cancelled']);
 });
 test('valores do cardápio e limites por tamanho são preservados',()=>{
   const pizza=(sizeId,flavorIds)=>domain.priceCart([{kind:'pizza',sizeId,flavorIds,borderId:null,quantity:1}],domain.defaultCatalog).subtotal;
   assert.equal(domain.defaultCatalog.flavors.length,67);assert.equal(domain.defaultCatalog.products.length,57);
-  assert.equal(pizza('pequena',['salgada-44']),5000);assert.equal(pizza('pequena',['salgada-1','salgada-44']),7000);
-  assert.equal(pizza('grande',['salgada-1','salgada-44','salgada-21']),7833);
-  assert.equal(pizza('pequena',['salgada-44','salgada-1']),7000);
-  assert.equal(pizza('pequena',['salgada-1','salgada-23']),9000);
+  assert.equal(pizza('pequena',['salgada-44']),5000);assert.equal(pizza('pequena',['salgada-1','salgada-44']),6000);
+  assert.equal(pizza('grande',['salgada-1','salgada-44','salgada-21']),8500);
+  assert.equal(pizza('pequena',['salgada-44','salgada-1']),6000);
+  assert.equal(pizza('pequena',['salgada-1','salgada-23']),7000);
   const catalog=structuredClone(domain.defaultCatalog);
   catalog.flavors.find(f=>f.id==='salgada-23').premiumExtra=1500;
   catalog.borders=[{id:'teste',name:'Queijo',active:true,price:800}];
   const mixed={kind:'pizza',sizeId:'pequena',flavorIds:['salgada-23','salgada-1'],borderId:'teste',quantity:2};
   const simple={...mixed,flavorIds:['salgada-44'],borderId:null,quantity:1};
   const order=domain.priceCart([mixed,simple],catalog,'coca');
-  assert.equal(order.items[0].unitPrice,8550);
-  assert.equal(order.subtotal,22400);
+  assert.equal(order.items[0].unitPrice,7800);
+  assert.equal(order.subtotal,20900);
   assert.throws(()=>pizza('pequena',['salgada-1','salgada-44','salgada-21']));
 });
 test('uma bebida promocional por pedido com pizza, sem alterar bebidas vendidas à parte',()=>{
@@ -280,7 +280,7 @@ test('histórico paginado e atualização incremental não perdem nem duplicam m
 });
 test('cozinha perde acesso ao pedido fora da fila e acessos desativados não podem conversar',async()=>{
   assert.equal((await call(staffRoom(),'POST',{body:'Sua pizza está pronta.',clientKey:crypto.randomUUID()},chatKitchen)).status,201);
-  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'out_for_delivery'},attendant)).status,409);
+  assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'out_for_delivery'},attendant)).status,200);
   assert.equal((await call('admin/orders/'+orderId,'PATCH',{action:'status',status:'completed'},attendant)).status,200);
   assert.equal((await call(staffRoom(),'GET',undefined,chatKitchen)).status,404);
   assert.equal((await call(staffRoom(),'POST',{body:'Mensagem fora da fila',clientKey:crypto.randomUUID()},chatKitchen)).status,404);
@@ -302,7 +302,7 @@ test('a via de entrega exige confirmação e usa a forma de pagamento com seu va
   assert.equal((await call('staff-auth/sign-in/email','POST',{email:kitchenAccount.email,password},printKitchen)).status,200);
   const order=await call('orders','POST',{
     key:crypto.randomUUID(),token:randomBytes(32).toString('hex'),name:'Ana QA',phone:'11999999999',email:'ana@example.test',
-    address:'',addressId:deliveryAddress.id,zoneId:'centro',mode:'delivery',paymentMethod:'cash',note:'',consent:true,expectedTotal:7500,
+    address:'',addressId:deliveryAddress.id,zoneId:'centro',mode:'delivery',paymentMethod:'cash',note:'',consent:true,expectedTotal:6500,
     items:[{kind:'pizza',sizeId:'pequena',flavorIds:['salgada-1','salgada-44'],borderId:null,quantity:1}],
   },alice);
   assert.equal(order.status,201,await order.clone().text());
@@ -312,28 +312,28 @@ test('a via de entrega exige confirmação e usa a forma de pagamento com seu va
   assert.equal((await receipt()).status,409);
   assert.equal((await call(path+'/print','POST',{kind:'kitchen'},attendant)).status,409);
   assert.equal((await payment('cash',10000,printKitchen)).status,403);
-  assert.equal((await payment('cash',7000)).status,400);
+  assert.equal((await payment('cash',6000)).status,400);
   assert.equal((await (await payment('cash',10000)).json()).cash_tendered,10000);
   const cashCopy=await (await receipt()).json();
   assert.equal(cashCopy.width,80);
   const cashLines=receiptLines({...cashCopy.order,address:cashCopy.order.address+' · Referência: Portão azul'},cashCopy.settings,80).map(line=>line.text);
   assert.ok(cashLines.includes('ENDEREÇO DE ENTREGA'));
   assert.ok(cashLines.includes('REF: Portão azul'));
-  assert.ok(cashLines.some(line=>/^A RECEBER NA ENTREGA\s+R\$\s*75,00$/.test(line)));
-  assert.ok(cashLines.some(line=>/^LEVAR TROCO\s+R\$\s*25,00$/.test(line)));
+  assert.ok(cashLines.some(line=>/^A RECEBER NA ENTREGA\s+R\$\s*65,00$/.test(line)));
+  assert.ok(cashLines.some(line=>/^LEVAR TROCO\s+R\$\s*35,00$/.test(line)));
   assert.equal(cashLines.filter(line=>line.startsWith('1/2 ')).length,2);
-  for(let i=0;i<2;i++)assert.equal((await (await payment('credit')).json()).total,7875);
+  for(let i=0;i<2;i++)assert.equal((await (await payment('credit')).json()).total,6825);
   const creditCopy=await (await receipt()).json();
   const creditLines=receiptLines(creditCopy.order,creditCopy.settings,80).map(line=>line.text);
-  assert.ok(creditLines.some(line=>/^Crédito \+5%\s+R\$\s*3,75$/.test(line)));
+  assert.ok(creditLines.some(line=>/^Crédito \+5%\s+R\$\s*3,25$/.test(line)));
   assert.ok(creditLines.every(line=>!line.startsWith('LEVAR TROCO')));
-  assert.equal((await (await payment('debit')).json()).total,7500);
+  assert.equal((await (await payment('debit')).json()).total,6500);
   assert.equal((await call(path,'PATCH',{action:'status',status:'preparing'},attendant)).status,200);
   assert.equal((await call(path,'PATCH',{action:'status',status:'ready'},attendant)).status,409);
   assert.equal((await call(path,'PATCH',{action:'status',status:'completed'},attendant)).status,409);
   const printed=await (await receipt()).json();
   assert.equal(printed.order.payment_method,'debit');
-  assert.equal(printed.order.total,7500);
+  assert.equal(printed.order.total,6500);
   assert.match(printed.order.address,/Rua de teste/);
   assert.equal(printed.order.items[0].flavors.length,2);
   assert.ok(!('email' in printed.order));
@@ -354,6 +354,13 @@ test('a via de entrega exige confirmação e usa a forma de pagamento com seu va
     await queueAutomaticPrints();
     const jobs=db.prepare('SELECT kind FROM print_jobs WHERE order_id=?').all(printed.order.id);
     assert.deepEqual(jobs.map(job=>job.kind),['receipt']);
+    for(const kind of ['kitchen','delivery','receipt']){
+      const manual=await call(path+'/print','POST',{kind},attendant);
+      assert.equal(manual.status,201);
+      const key=(await manual.json()).id;
+      assert.equal(db.prepare('SELECT kind FROM print_jobs WHERE id=?').get(key).kind,kind);
+    }
+    assert.equal((await call(path+'/print','POST',{kind:'invalida'},attendant)).status,400);
   }finally{
     db.prepare("DELETE FROM configuration WHERE key='printing'").run();
   }
@@ -624,3 +631,26 @@ test('a consulta de endereço rejeita coordenadas ausentes e não confunde zero 
   }finally{globalThis.fetch=original;}
 });
 test.after(()=>{rawDatabase().close();for(const name of readdirSync(temporary)){try{unlinkSync(join(temporary,name));}catch{}}try{rmdirSync(temporary);}catch{}});
+
+test('horário de Brasília, vias de 58 e 80 mm e bebidas agrupadas sem somar a cortesia às pagas',()=>{
+  const settings={...domain.defaultSettings,acceptingOrders:true,openingMode:'schedule',hours:[{day:1,open:'18:00',close:'00:30'}]};
+  const created_at='2026-12-29T02:59:00Z';
+  assert.equal(domain.isOpen(settings,new Date(created_at)),true);
+  assert.equal(domain.isOpen(settings,new Date('2026-12-29T03:29:00Z')),true);
+  assert.equal(domain.isOpen(settings,new Date('2026-12-29T03:30:00Z')),false);
+  assert.equal(domain.orderStatusLabel('out_for_delivery','delivery'),'Enviado');
+  const drink={name:'Guaraná',quantity:1,total:600,details:'Bebidas'};
+  const pizza={name:'Pizza Grande',quantity:1,total:8500,details:'Atum / Mussarela / Carne seca'};
+  const order={id:71,created_at,mode:'delivery',status:'out_for_delivery',name:'Teste',note:'',items:[drink,pizza,drink,{...drink,details:'Cortesia da pizzaria',total:0}]};
+  for(const width of [58,80]){
+    for(const [copy,title] of [['receipt','VIA DO CLIENTE'],['kitchen','VIA DA COZINHA'],['delivery','VIA DO ENTREGADOR']]){
+      const lines=receiptLines(order,settings,width,copy).map(l=>l.text);
+      assert.ok(lines.includes(title));
+      assert.ok(lines.some(l=>/28.12.2026.*23:59/.test(l)));
+      assert.ok(lines.includes('2x Guaraná')&&lines.includes('1x Guaraná'));
+      assert.ok(lines.includes('TOTAL DE REFRIS GRÁTIS: 1'));
+      assert.ok(lines.includes('Carne seca')&&!lines.some(l=>l.includes('1/3')));
+      assert.ok(lines.every(l=>l.length<=(width===58?32:48)));
+    }
+  }
+});

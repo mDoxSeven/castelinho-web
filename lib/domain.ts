@@ -58,13 +58,22 @@ export function promoDrinks(catalog:Catalog){
   const find=(pattern:RegExp)=>catalog.drinkPromo===false?undefined:catalog.products.find(p=>p.active&&pattern.test(p.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()));
   return {guarana:find(/^guarana +1 *(litro|l)$/i),coca:find(/^coca[- ]?cola +1 *(litro|l)$/i)};
 }
-export function pizzaPricingHint(catalog:Catalog){
+// Valores em centavos. Os IDs permanecem estáveis mesmo se o nome mudar.
+export const sizeExtras = new Map([
+  ['pequena',{whole:1500, mixed:1000}],
+  ['media',{whole:2000, mixed:1500}],
+  ['grande',{whole:3000, mixed:2000}],
+]);
+export function pizzaPricingHint(catalog:Catalog,sizeId?:string){
+  const extra=sizeExtras.get(sizeId??'');
+  if(extra)return 'Sabor especial: +'+formatMoney(extra.whole)+' na inteira ou +'+formatMoney(extra.mixed)+' por sabor especial na pizza mista.';
   if(catalog.pizzaPricing==='maior_valor')return 'Ao misturar sabores, você paga o preço inteiro do sabor mais caro.';
   if(catalog.pizzaPricing==='media_aritmetica')return 'O preço é a média dos valores dos sabores escolhidos.';
   return 'Cada sabor é cobrado pela sua parte da pizza.';
 }
 export function pizzaFlavorPrice(size:Catalog['sizes'][number],flavor:Catalog['flavors'][number]){
-  return size.price+flavor.premiumExtra;
+  const extra=sizeExtras.get(size.id);
+  return size.price+(extra&&flavor.premiumExtra>0?extra.whole:flavor.premiumExtra);
 }
 export function pizzaBorderPrice(catalog:Catalog,border:Catalog['borders'][number]|null|undefined,flavorCount:number){
   return (border?.price??0)*(catalog.borderPricing==='por_sabor'?Math.max(1,flavorCount):1);
@@ -91,8 +100,13 @@ export function priceCart(items:CartItem[],catalog:Catalog,drink:PromoChoice='se
     if(flavors.some(f=>!f))throw new Error('Um sabor ficou indisponível. Atualize o cardápio.');
     const border=item.borderId?catalog.borders.find(b=>b.id===item.borderId&&b.active&&b.price!==null):null;
     if(item.borderId&&!border)throw new Error('Essa borda ainda não está disponível.');
-    const prices=flavors.map(flavor=>pizzaFlavorPrice(size,flavor!));
-    const unitPrice=pizzaMixPrice(catalog,prices)+pizzaBorderPrice(catalog,border,flavors.length);
+    const extra=sizeExtras.get(size.id);
+    const specials=flavors.filter(f=>f!.premiumExtra>0).length;
+    // O divisor de custo não altera as frações físicas usadas no relatório.
+    const pizzaPrice=extra
+      ? size.price+specials*(flavors.length===1?extra.whole:extra.mixed)
+      : pizzaMixPrice(catalog,flavors.map(f=>pizzaFlavorPrice(size,f!)));
+    const unitPrice=pizzaPrice+pizzaBorderPrice(catalog,border,flavors.length);
     return {kind:'pizza' as const,sizeId:size.id,sizeName:size.name,flavors:flavors.map(f=>({id:f!.id,name:f!.name,fraction:1/flavors.length})),name:`Pizza ${size.name}`,details:flavors.map(f=>f!.name).join(' / ')+(border?` · Borda ${border.name}`:''),quantity:item.quantity,unitPrice,total:unitPrice*item.quantity};
   });
   if(count>60)throw new Error('Para pedidos acima de 60 unidades, fale com a pizzaria.');
@@ -115,18 +129,17 @@ export function isOpen(settings:Settings,now=new Date()):boolean{
   const time=val('hour')+':'+val('minute');
   return settings.hours.some(h=>h.open<h.close?h.day===day&&time>=h.open&&time<h.close:(h.day===day&&time>=h.open)||((h.day+1)%7===day&&time<h.close));
 }
-export const statuses:Record<string,string>={awaiting_payment:'Aguardando Pix',received:'Recebido',preparing:'Em preparo',ready:'Pronto',completed:'Entregue',cancelled:'Cancelado'};
+export const statuses:Record<string,string>={awaiting_payment:'Aguardando Pix',received:'Recebido',preparing:'Em preparo',ready:'Pronto',out_for_delivery:'Enviado',completed:'Entregue',cancelled:'Cancelado'};
 export function orderSteps(mode:string){
-  return mode==='pickup'?['received','preparing','ready','completed']:['received','preparing','completed'];
+  return mode==='pickup'?['received','preparing','ready','completed']:['received','preparing','out_for_delivery','completed'];
 }
 // Pedidos anteriores ao fluxo simplificado mantêm os registros originais.
 export function orderStage(status:string,mode?:string){
   if(status==='confirmed')return 'received';
-  if(status==='out_for_delivery'||status==='ready'&&mode==='delivery')return 'preparing';
+  if(status==='ready'&&mode==='delivery')return 'preparing';
   return status;
 }
 export function orderStatusLabel(status:string,mode?:string){
-  if(status==='out_for_delivery')return 'Saiu para entrega';
   return statuses[orderStage(status,mode)]??status;
 }
 export function nextOrderStatuses(status:string,mode:string):string[]{

@@ -73,7 +73,7 @@ export function PizzaBuilder({catalog,category,search,onSearch,onAdd}:PizzaBuild
     </div>
     {size&&<div className="pizza-flavor-panel" ref={flavorsPanel}>
       <h3>2. Escolha os sabores · {size.name}</h3>
-      <p className="pizza-pricing-hint">{pizzaPricingHint(catalog)}</p>
+      <p className="pizza-pricing-hint">{pizzaPricingHint(catalog,size.id)}</p>
       <div className="pizza-search-tools">
         <div className="search-field">
           <Search size={18}/>
@@ -108,7 +108,7 @@ export function PizzaBuilder({catalog,category,search,onSearch,onAdd}:PizzaBuild
             {flavorIds.map(id=>{
               const name=flavors.find(f=>f.id===id)?.name??'Sabor indisponível';
               return <button type="button" key={id} aria-label={'Remover '+name} onClick={()=>toggleFlavor(id)}>
-                <span>{count>1?'1/'+count+' ':''}{name}</span><X size={15}/>
+                <span>{count===2?'1/2 ':''}{name}</span><X size={15}/>
               </button>;
             })}
           </div>

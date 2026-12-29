@@ -15,7 +15,7 @@ function windowsPrinter(action:'list'|'print',payload?:unknown):Promise<any>{
   });
 }
 export async function listPrinters(){const result=await windowsPrinter('list');return Array.isArray(result)?result:result?[result]:[];}
-export function enqueuePrint(orderId:number|null,kind:'receipt'|'test',settings:PrintSettings,automaticKey:string|null=null){
+export function enqueuePrint(orderId:number|null,kind:'receipt'|'kitchen'|'delivery'|'test',settings:PrintSettings,automaticKey:string|null=null){
   if(!settings.printer)throw new HttpError(409,'Selecione e salve uma impressora em Operação e impressão.');
   const id=crypto.randomUUID(),now=new Date().toISOString();
   rawDatabase().prepare('INSERT INTO print_jobs(id,order_id,kind,automatic_key,printer,width,status,created_at,updated_at) VALUES(?,?,?,?,?,?,\'pending\',?,?) ON CONFLICT(automatic_key) DO NOTHING').run(id,orderId,kind,automaticKey,settings.printer,settings.width,now,now);
@@ -52,8 +52,8 @@ export async function processPrintQueue(print=windowsPrinter){
         return;
       }
       if(receiptNeedsPaymentConfirmation(order))throw new Error('Confirme a forma de pagamento antes de imprimir a entrega.');
-      lines=receiptLines({...order,items:JSON.parse(order.items)},settings,row.width);
-      pixImage=printablePixImage(order);
+      lines=receiptLines({...order,items:JSON.parse(order.items)},settings,row.width,row.kind==='kitchen'||row.kind==='delivery'?row.kind:'receipt');
+      if(row.kind!=='kitchen')pixImage=printablePixImage(order);
     }
     await print('print',{printer:row.printer,lines,width:row.width,logo:resolve('public/logo-cupom.png'),pixImage});
     db.prepare("UPDATE print_jobs SET status='sent',error='',updated_at=? WHERE id=?").run(new Date().toISOString(),row.id);

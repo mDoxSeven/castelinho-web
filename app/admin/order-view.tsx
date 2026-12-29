@@ -8,8 +8,8 @@ import {Modal} from '../modal';
 import {DeliveryPaymentForm,PrintActions} from './operation';
 import './order-view.css';
 
-const stageIcons:Record<string,typeof LuClipboardList>={received:LuClipboardList,preparing:LuCookingPot,ready:LuShoppingBag,completed:LuPackageCheck};
-const verbs:Record<string,string>={preparing:'Iniciar preparo',ready:'Marcar como pronto',completed:'Confirmar entrega'};
+const stageIcons:Record<string,typeof LuClipboardList>={received:LuClipboardList,preparing:LuCookingPot,ready:LuShoppingBag,out_for_delivery:LuBike,completed:LuPackageCheck};
+const verbs:Record<string,string>={preparing:'Iniciar preparo',ready:'Marcar como pronto',out_for_delivery:'Marcar como enviado',completed:'Confirmar entrega'};
 const payments:Record<string,string>={paid:'Pago',pending:'Pendente',refunded:'Estornado',charged_back:'Contestado',rejected:'Recusado',cancelled:'Cancelado'};
 function advance(order:any){
   const target=nextOrderStatuses(order.status,order.mode).find(s=>s!=='cancelled');
