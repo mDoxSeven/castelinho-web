@@ -649,7 +649,8 @@ test('horário de Brasília, vias de 58 e 80 mm e bebidas agrupadas sem somar a 
       assert.ok(lines.some(l=>/28.12.2026.*23:59/.test(l)));
       assert.ok(lines.includes('2x Guaraná')&&lines.includes('1x Guaraná'));
       assert.ok(lines.includes('TOTAL DE REFRIS GRÁTIS: 1'));
-      assert.ok(lines.includes('Carne seca')&&!lines.some(l=>l.includes('1/3')));
+      assert.ok(lines.includes('1/3 Carne seca'));
+      assert.equal(lines.filter(l=>l.startsWith('1/3 ')).length,3);
       assert.ok(lines.every(l=>l.length<=(width===58?32:48)));
     }
   }
