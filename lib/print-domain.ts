@@ -82,17 +82,17 @@ export function receiptLines(order:ReceiptOrder,settings:Pick<Settings,'name'|'a
       if(item.quantity>1)line(item.quantity+'x Pizza','strong');
       const [flavorDetails,border]=item.details.split(' · Borda ');
       if(item.flavors?.length){
-        for(const flavor of item.flavors)line((item.flavors.length===2?'1/2 ':'')+flavor.name);
+        for(const flavor of item.flavors)line((item.flavors.length>1?'1/'+item.flavors.length+' ':'')+flavor.name);
       }else{
         const names=flavorDetails.split(' / ').filter(Boolean);
-        for(const name of names)line((names.length===2?'1/2 ':'')+name);
+        for(const name of names)line((names.length>1?'1/'+names.length+' ':'')+name);
       }
       if(border)line('Borda: '+border,'strong');
     }else{
       line(item.quantity+'x '+item.name);
       if(item.details==='Cortesia da pizzaria'){free+=item.quantity;line('BRINDE - GRÁTIS','strong');}
       else if(item.details.startsWith('Promoção · Troca')){promo+=item.quantity;line('BEBIDA PROMOCIONAL','strong');}
-      else if(item.details)line(item.details);
+      else if(item.details&&item.details!=='Bebidas')line(item.details);
     }
     if(item.total!=null)amount('Valor',item.total);
     rule();
