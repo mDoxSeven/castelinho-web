@@ -51,7 +51,7 @@ Para preparar o primeiro responsável **na base separada da apresentação**, in
 
 Nos tamanhos originais, o acréscimo de sabor especial (inteira / por sabor especial na mista) é de R$ 15 / 10 na pequena, R$ 20 / 15 na média e R$ 30 / 20 na grande. Três sabores usam o mesmo adicional por sabor especial de duas metades. A fração do relatório continua proporcional. O preço base e a borda são independentes. As políticas de média, proporcional e maior valor continuam disponíveis para tamanhos personalizados.
 
-Em **Pedidos**, abra o pedido, escolha a via do cliente, da cozinha ou do entregador e clique em **Imprimir cupom**. A via do entregador só aparece em entregas.
+Em **Pedidos**, use **Imprimir manualmente** na lista para abrir a prévia (e escolher a via e largura do papel), ou abra o pedido, escolha a via do cliente, da cozinha ou do entregador e clique em **Imprimir cupom**. A via do entregador só aparece em entregas. O QR Pix válido e pendente também aparece na via da cozinha. Três sabores permanecem identificados por 1/3 na nota; o valor segue a regra de meia pizza acima.
 
 Na entrega, o pedido passa por **Recebido → Em preparo → Enviado → Entregue**. Na retirada, a equipe marca **Pronto** antes de entregar. O Pix entra em Recebido após a aprovação. A conclusão exige pagamento confirmado.
 
