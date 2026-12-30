@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {api} from '@/lib/client';
-import {receiptLines,type ReceiptCopy} from '@/lib/print-domain';
+import {receiptLines,copyLabels,type ReceiptCopy} from '@/lib/print-domain';
 import {ReceiptBody,printPreference,type ReceiptData} from './browser-print';
 
 export default function ReceiptPage(){
@@ -33,10 +33,11 @@ export default function ReceiptPage(){
       <label>Papel<select value={width} disabled={!data} onChange={e=>setWidth(Number(e.target.value) as 58|80)}>
         <option value={80}>80 mm</option><option value={58}>58 mm</option>
       </select></label>
+      <label>Via<select value={kind} disabled={!data} onChange={e=>setKind(e.target.value as ReceiptCopy)}>{Object.entries(copyLabels).filter(([id])=>id!=='delivery'||data?.order.mode==='delivery').map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       <button disabled={!lines} onClick={()=>window.print()}>Imprimir / PDF</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {!data&&!error&&<p>Carregando pedido.</p>}
-    {lines&&<ReceiptBody lines={lines} pixImage={kind==='kitchen'?null:data?.pixImage}/>}
+    {lines&&<ReceiptBody lines={lines} pixImage={data?.pixImage}/>}
   </main>;
 }
