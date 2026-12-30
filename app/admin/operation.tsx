@@ -150,7 +150,7 @@ export function PrintActions({order,onError}:{order:{public_id:string;mode:strin
       const path='admin/orders/'+order.public_id;
       if(device.target==='browser'){
         const data=await api<ReceiptData>(path+'/receipt');
-        await printLocal({width:device.width,lines:receiptLines(data.order,data.settings,device.width,kind),pixImage:kind==='kitchen'?null:data.pixImage});
+        await printLocal({width:device.width,lines:receiptLines(data.order,data.settings,device.width,kind),pixImage:data.pixImage});
       }else{
         await api(path+'/print',{method:'POST',body:JSON.stringify({kind})});
         setNotice('Cupom colocado na fila. Confira o histórico em Operação e impressão.');
