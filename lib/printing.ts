@@ -53,7 +53,7 @@ export async function processPrintQueue(print=windowsPrinter){
       }
       if(receiptNeedsPaymentConfirmation(order))throw new Error('Confirme a forma de pagamento antes de imprimir a entrega.');
       lines=receiptLines({...order,items:JSON.parse(order.items)},settings,row.width,row.kind==='kitchen'||row.kind==='delivery'?row.kind:'receipt');
-      if(row.kind!=='kitchen')pixImage=printablePixImage(order);
+      pixImage=printablePixImage(order);
     }
     await print('print',{printer:row.printer,lines,width:row.width,logo:resolve('public/logo-cupom.png'),pixImage});
     db.prepare("UPDATE print_jobs SET status='sent',error='',updated_at=? WHERE id=?").run(new Date().toISOString(),row.id);
