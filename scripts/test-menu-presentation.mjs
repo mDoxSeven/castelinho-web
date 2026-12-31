@@ -9,8 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 await mkdir('outputs/tests', { recursive: true });
-await build({ stdin: { contents: "export * from './lib/menu-presentation';export {priceCart} from './lib/domain';export {BeverageCard} from './app/beverage-card';", resolveDir: process.cwd(), loader: 'ts' }, jsx: 'automatic', bundle: true, platform: 'node', format: 'esm', packages: 'external', outfile: 'outputs/tests/menu-presentation.mjs' });
-const { beverageGroup, beverageGroups, beverageEntries, chooseJuiceVariant, priceCart, BeverageCard, getFlavorImage, normalizeMenuText } = await import(pathToFileURL(resolve('outputs/tests/menu-presentation.mjs')).href);
+await build({ stdin: { contents: "export * from './lib/menu-presentation';export {priceCart,cartItemSchema} from './lib/domain';export {groupCartProducts} from './lib/cart-items';export {BeverageCard} from './app/beverage-card';", resolveDir: process.cwd(), loader: 'ts' }, jsx: 'automatic', bundle: true, platform: 'node', format: 'esm', packages: 'external', outfile: 'outputs/tests/menu-presentation.mjs' });
+const { beverageGroup, beverageGroups, beverageEntries, chooseJuiceVariant, priceCart, cartItemSchema, groupCartProducts, BeverageCard, getFlavorImage, normalizeMenuText } = await import(pathToFileURL(resolve('outputs/tests/menu-presentation.mjs')).href);
 const menu = JSON.parse(await readFile('lib/menu.json', 'utf8'));
 const images = JSON.parse(await readFile('lib/flavor-images.json', 'utf8'));
 
@@ -152,4 +152,15 @@ test('a juice card renders its flavor once, with size and preparation controls a
   assert.match(markup, /7,00/);
   const natural = beverageEntries(menu.products).find(entry => entry.kind === 'juice' && entry.name === 'Laranja');
   assert.equal((renderToStaticMarkup(createElement(BeverageCard, { entry: natural, onAdd() {} })).match(/<select/g) || []).length, 1);
+});
+
+test('bebidas iguais se agrupam no limite da sacola, preservando pizzas e variantes', () => {
+  const [drink, other] = menu.products.filter(product => product.active);
+  const beverage = (productId, quantity) => ({kind:'product',productId,quantity});
+  const pizza = {kind:'pizza',sizeId:'pequena',flavorIds:['salgada-44'],borderId:null,quantity:1};
+  const before = [beverage(drink.id,19),pizza,beverage(other.id,1),beverage(drink.id,20),beverage(drink.id,19)];
+  const after = groupCartProducts(before);
+  assert.deepEqual(after,[beverage(drink.id,58),pizza,beverage(other.id,1)]);
+  assert.ok(after.every(row => cartItemSchema.safeParse(row).success));
+  assert.equal(priceCart(after,menu).subtotal,priceCart(before,menu).subtotal);
 });

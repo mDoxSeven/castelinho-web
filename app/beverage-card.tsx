@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { LuPlus, LuShoppingBag } from 'react-icons/lu';
-import { formatMoney } from '@/lib/domain';
+import { LuMinus, LuPlus, LuShoppingBag } from 'react-icons/lu';
+import { formatMoney, type Catalog } from '@/lib/domain';
 import { chooseJuiceVariant, normalizeMenuText, type BeverageEntry, type JuiceVariant } from '@/lib/menu-presentation';
 import { DrinkIcon } from './food-icon';
+import { Modal } from './modal';
 
 const productPhotos: Record<string, { name: RegExp; file: string; packshot?: boolean; alt?: string }> = {
   'bebida-0': { name: /^guarana antarctica lata 350\s*ml$/, file: 'guarana-antarctica-lata-splash.webp', alt: 'Lata de Guaraná Antarctica de 350 ml' },
@@ -82,4 +83,35 @@ function JuiceCard({ entry, onAdd }: { entry: Extract<BeverageEntry, { kind: 'ju
     </div>
     <div className="juice-card-bottom"><div aria-live="polite"><small>{selected.volumeMl} ml{selected.preparation ? ' · ' + preparationLabel(selected.preparation).toLowerCase() : ''}</small><strong>{formatMoney(selected.product.price)}</strong></div><button className="btn juice-add" aria-label={'Adicionar ' + selected.product.name} onClick={() => onAdd(selected.product.id)}><LuPlus size={18} />Adicionar</button></div>
   </article>;
+}
+
+export function BeverageQuantity({ product, maxQuantity, onAdd, onClose }: {
+  product: Catalog['products'][number];
+  maxQuantity: number;
+  onAdd: (quantity: number) => void;
+  onClose: () => void;
+}) {
+  const [input, setInput] = useState('1');
+  const quantity = Number(input);
+  const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= maxQuantity;
+
+  return <Modal title={product.name} onClose={onClose}>
+    {maxQuantity < 1 ? <p className="notice">Sua sacola atingiu o limite de unidades.</p> : <form className="beverage-quantity" onSubmit={event => {
+      event.preventDefault();
+      if (valid) onAdd(quantity);
+    }}>
+      <div className="beverage-quantity-options">
+        <div><label htmlFor="beverage-count">Quantidade</label><small>{formatMoney(product.price)} por unidade</small></div>
+        <div className="quantity-control">
+          <button type="button" aria-label="Diminuir quantidade" disabled={!valid || quantity <= 1} onClick={() => setInput(String(quantity - 1))}><LuMinus size={18}/></button>
+          <input id="beverage-count" type="number" inputMode="numeric" required min={1} max={maxQuantity} value={input} onChange={event => setInput(event.target.value)}/>
+          <button type="button" aria-label="Aumentar quantidade" disabled={!valid || quantity >= maxQuantity} onClick={() => setInput(String(quantity + 1))}><LuPlus size={18}/></button>
+        </div>
+      </div>
+      <div className="builder-bottom">
+        <div><small>Subtotal</small><strong aria-live="polite">{valid ? formatMoney(product.price * quantity) : '—'}</strong></div>
+        <button type="submit" className="btn primary" disabled={!valid}>Adicionar à sacola</button>
+      </div>
+    </form>}
+  </Modal>;
 }

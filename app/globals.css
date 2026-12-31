@@ -8,3 +8,22 @@
 .metric>div,.catalog-fields label,.form-panel-content label,.period-toolbar label,.period-toolbar input:not([type=checkbox]),.badge,th,td,.editor-tabs button,.switch-label{font-size:.875rem}.metric>small,.admin-footer,.admin-footer>span,.report-footnote,.panel-heading p,.period-toolbar>span,.rank-list small,td small,.card-topline,.special-label,.size-guide small,.card-bottom small,.eyebrow,.admin-page-heading .eyebrow{font-size:.75rem}.hero-stamp span{font-size:.75rem;letter-spacing:0}.hero-stamp span:last-child{font-size:.65rem}.catalog-fields input:not([type=checkbox]),.catalog-fields select,.form-panel-content input:not([type=checkbox]){font-size:1rem}.card-topline{letter-spacing:.5px}.panel-heading p,.report-footnote{color:#807970}
 @media(max-width:650px){.metric>div{font-size:.8rem}.metric>small{font-size:.75rem}.period-toolbar{gap:10px}.period-toolbar label{font-size:.875rem}.period-toolbar input:not([type=checkbox]){max-width:130px;font-size:.875rem}.hour-row .checkbox-label{font-size:.875rem}.hour-row input[type=time]{font-size:.875rem}.catalog-fields .form-grid{grid-template-columns:1fr}.editor-tabs{gap:16px;justify-content:flex-start}.editor-tabs button{font-size:.875rem}.card-topline{font-size:.75rem}.eyebrow,.admin-page-heading .eyebrow{font-size:.75rem}.size-guide>span,.size-guide small{font-size:.8rem}.site-footer a,.site-footer button,.site-footer span,.site-footer small{font-size:.875rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+.beverage-quantity-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 20px;
+}
+.beverage-quantity-options small { color: var(--muted); }
+.beverage-quantity .quantity-control button { width: 44px; height: 44px; }
+.beverage-quantity .quantity-control input[type=number] {
+  width: 52px;
+  border: 0;
+  padding: 0 4px;
+  text-align: center;
+  appearance: textfield;
+}
+.beverage-quantity input::-webkit-inner-spin-button,
+.beverage-quantity input::-webkit-outer-spin-button { appearance: none; }

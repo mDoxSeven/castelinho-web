@@ -46,9 +46,11 @@ export const settingsSchema = z.object({
 });
 export type Settings=z.infer<typeof settingsSchema>;
 export const defaultSettings:Settings={name:'Pizzaria Castelinho',address:'Rua Francisco Severo, Itabaininha',phone:'(79) 99968-4401',instagram:'',acceptingOrders:false,pickupEnabled:true,cashEnabled:true,pixEnabled:false,minimumOrder:0,estimatedMinutes:50,hours:[],zones:[]};
+export const MAX_PIZZA_QUANTITY=20;
+export const MAX_ORDER_QUANTITY=60;
 export const cartItemSchema=z.discriminatedUnion('kind',[
-  z.object({kind:z.literal('pizza'),sizeId:z.string().max(80),flavorIds:z.array(z.string().max(80)).min(1).max(6),borderId:z.string().max(80).nullable(),quantity:z.number().int().min(1).max(20)}),
-  z.object({kind:z.literal('product'),productId:z.string().max(80),quantity:z.number().int().min(1).max(20)})
+  z.object({kind:z.literal('pizza'),sizeId:z.string().max(80),flavorIds:z.array(z.string().max(80)).min(1).max(6),borderId:z.string().max(80).nullable(),quantity:z.number().int().min(1).max(MAX_PIZZA_QUANTITY)}),
+  z.object({kind:z.literal('product'),productId:z.string().max(80),quantity:z.number().int().min(1).max(MAX_ORDER_QUANTITY)})
 ]);
 export type CartItem=z.infer<typeof cartItemSchema>;
 export type PricedItem={name:string;details:string;quantity:number;unitPrice:number;total:number;kind?:'pizza'|'product';sizeId?:string;sizeName?:string;flavors?:{id:string;name:string;fraction:number}[];productId?:string;category?:string};
@@ -109,7 +111,7 @@ export function priceCart(items:CartItem[],catalog:Catalog,drink:PromoChoice='se
     const unitPrice=pizzaPrice+pizzaBorderPrice(catalog,border,flavors.length);
     return {kind:'pizza' as const,sizeId:size.id,sizeName:size.name,flavors:flavors.map(f=>({id:f!.id,name:f!.name,fraction:1/flavors.length})),name:`Pizza ${size.name}`,details:flavors.map(f=>f!.name).join(' / ')+(border?` · Borda ${border.name}`:''),quantity:item.quantity,unitPrice,total:unitPrice*item.quantity};
   });
-  if(count>60)throw new Error('Para pedidos acima de 60 unidades, fale com a pizzaria.');
+  if(count>MAX_ORDER_QUANTITY)throw new Error('Para pedidos acima de 60 unidades, fale com a pizzaria.');
   if(drink!=='sem'){
     const product=promoDrinks(catalog)[drink];
     if(!product||!items.some(i=>i.kind==='pizza'))throw new Error('Bebida promocional indisponível. Atualize a sacola.');

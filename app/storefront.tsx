@@ -5,11 +5,12 @@ import { useStore,api } from '@/lib/client';
 import {useCustomerChatUnread} from '@/lib/chat-client';
 import {LuUser,LuReceipt} from 'react-icons/lu';
 import { FoodIcon,DrinkIcon } from './food-icon';
-import { BeverageCard } from './beverage-card';
+import { BeverageCard, BeverageQuantity } from './beverage-card';
 import {WelcomeOffer} from './welcome-offer';
 import { PromotionBanner } from './promotion-banner';
 import { beverageGroups,beverageEntries,normalizeMenuText } from '@/lib/menu-presentation';
-import { cartItemSchema,type Catalog,promoDrinks,promoChoice,type PromoChoice,priceCart,formatMoney as money,type CartItem } from '@/lib/domain';
+import { groupCartProducts } from '@/lib/cart-items';
+import { cartItemSchema,MAX_ORDER_QUANTITY,MAX_PIZZA_QUANTITY,type Catalog,promoDrinks,promoChoice,type PromoChoice,priceCart,formatMoney as money,type CartItem } from '@/lib/domain';
 import {ForgetGuestDetails} from './guest-details';
 import { Modal,PizzaBuilder,Checkout,OrderTracking,type SavedOrder } from './ordering';
 
@@ -25,6 +26,7 @@ export default function Storefront(){
   const [drinkGroup,setDrinkGroup]=useState('Todas');
   const [category,setCategory]=useState('Salgadas'),[search,setSearch]=useState(''),[cart,setCart]=useState<CartItem[]>([]),[bag,setBag]=useState(false),[checkout,setCheckout]=useState(false),[order,setOrder]=useState<any>(null),[saved,setSaved]=useState<SavedOrder|null>(null),[tracking,setTracking]=useState(false),[toast,setToast]=useState(''),[hydrated,setHydrated]=useState(false);
   const [cartWarning,setCartWarning]=useState('');
+  const [beverageId,setBeverageId]=useState<string|null>(null);
   useEffect(()=>{
     try{
       const rows:unknown=JSON.parse(localStorage.getItem('castelinho-cart')??'[]');
@@ -33,7 +35,7 @@ export default function Storefront(){
           const result=cartItemSchema.safeParse(row);
           return result.success?[result.data]:[];
         });
-        setCart(valid);
+        setCart(groupCartProducts(valid));
         if(valid.length!==rows.length)setCartWarning('Alguns itens salvos não puderam ser recuperados. Confira a sacola.');
       }else setCartWarning('Não foi possível recuperar a sacola salva.');
     }catch{setCartWarning('Não foi possível recuperar a sacola salva.');}
@@ -101,7 +103,8 @@ export default function Storefront(){
     return true;
   }
   function add(item:CartItem){
-    if(!increase([...cart,item]))return false;
+    const next=[...cart,item];
+    if(!increase(item.kind==='product'?groupCartProducts(next):next))return false;
     setToast('Adicionado à sacola');
     return true;
   }
@@ -114,6 +117,7 @@ export default function Storefront(){
   const phoneDigits=settings.phone.replace(/\D/g,'');
   const whatsappNumber=/^\d{10,11}$/.test(phoneDigits)?'55'+phoneDigits:/^55\d{10,11}$/.test(phoneDigits)?phoneDigits:null;
   const normalize=normalizeMenuText;
+  const selectedBeverage=catalog.products.find(product=>product.id===beverageId&&product.active);
   const groups=beverageGroups(catalog.products);
   const allBeverages=beverageEntries(catalog.products);
   const selectedDrinkGroup=groups.includes(drinkGroup)?drinkGroup:'Todas';
@@ -126,12 +130,16 @@ export default function Storefront(){
     <section className="menu-section section-shell" id="cardapio"><div className="section-heading"><div><span className="eyebrow">CARDÁPIO CASTELINHO</span><h2>Escolhe a sua.</h2></div><p>A clássica, a caprichada ou<br/>uma doce pra fechar?</p></div><div className="menu-tools"><div className="category-tabs" role="tablist" aria-label="Categorias">{categories.map(c=><button key={c} role="tab" aria-selected={category===c} className={category===c?'active':''} onClick={()=>{setCategory(c);setSearch('');setDrinkGroup('Todas');}}><FoodIcon name={c==='Salgadas'?'pizza':c==='Doces'?'cake':'drink'} size={28}/><span>{c==='Salgadas'?'Pizzas salgadas':c==='Doces'?'Pizzas doces':c}</span></button>)}</div>{category==='Bebidas'&&<label className="search-field"><Search size={18}/><input type="search" aria-label="Buscar bebida" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Qual bebida você procura?"/></label>}</div>
     <PizzaBuilder catalog={catalog} category={category} search={search} onSearch={setSearch} onAdd={add}/>
     {category==='Bebidas'&&<div className="beverage-filter" role="group" aria-label="Tipos de bebidas">{['Todas',...groups].map(group=><button key={group} aria-pressed={selectedDrinkGroup===group} className={selectedDrinkGroup===group?'active':''} onClick={()=>setDrinkGroup(group)}>{group}<span>{allBeverages.filter(entry=>group==='Todas'||entry.category===group).length}</span></button>)}</div>}
-    {category==='Bebidas'&&<div className="beverage-sections">{groups.map(group=>{const items=beverages.filter(entry=>entry.category===group);if(!items.length)return null;return <section className="beverage-section" key={group} aria-label={group}><div className="beverage-heading"><div className="beverage-heading-icon"><DrinkIcon name={items[0].name} category={items[0].category} size={26}/></div><div><h3>{group}</h3><p>{items.length} {items.length===1?'opção para acompanhar':'opções para acompanhar'}</p></div></div><div className="menu-grid beverage-grid">{items.map(entry=><BeverageCard key={entry.key} entry={entry} onAdd={productId=>add({kind:'product',productId,quantity:1})}/>)}</div></section>})}</div>}
+    {category==='Bebidas'&&<div className="beverage-sections">{groups.map(group=>{const items=beverages.filter(entry=>entry.category===group);if(!items.length)return null;return <section className="beverage-section" key={group} aria-label={group}><div className="beverage-heading"><div className="beverage-heading-icon"><DrinkIcon name={items[0].name} category={items[0].category} size={26}/></div><div><h3>{group}</h3><p>{items.length} {items.length===1?'opção para acompanhar':'opções para acompanhar'}</p></div></div><div className="menu-grid beverage-grid">{items.map(entry=><BeverageCard key={entry.key} entry={entry} onAdd={setBeverageId}/>)}</div></section>})}</div>}
     {category==='Bebidas'&&!beverages.length&&<div className="empty-state"><Search size={32}/><h3>Nenhum item encontrado</h3><p>Tente outro nome ou explore uma categoria.</p><button className="btn secondary" onClick={()=>{setSearch('');setDrinkGroup('Todas');}}>Limpar busca</button></div>}</section>
     <section className="how-section" id="como-pedir"><div className="section-shell"><span className="eyebrow">PEDIR É RAPIDINHO</span><h2>Bora fazer seu pedido?</h2><div className="how-grid"><div><span className="how-icon"><FoodIcon name="pizza" size={44}/></span><h3>Monte do seu jeito</h3><p>Escolha o tamanho, combine seus sabores e acrescente uma borda.</p></div><div><span className="how-icon"><FoodIcon name="delivery" size={44}/></span><h3>Escolha como receber</h3><p>Confira os bairros atendidos ou combine a retirada na pizzaria.</p></div><div><span className="how-icon"><FoodIcon name="check" size={42}/></span><h3>Acompanhe por aqui</h3><p>Veja a confirmação e cada etapa do preparo na tela do seu pedido.</p></div></div></div></section>
     <section className="contact-section section-shell" id="contato"><div><span className="eyebrow">BEM-VINDO À CASTELINHO</span><h2>Pizza pra juntar<br/>a galera.</h2><p>Do jantar em família ao encontro com os amigos.<br/>Escolha os sabores e deixe a pizza com a Castelinho.</p></div><div className="contact-details"><h3>Vamos de pizza?</h3>{settings.address?<p><FoodIcon name="pin" size={25}/>{settings.address}</p>:<p>Os dados de atendimento serão divulgados em breve.</p>}{phoneDigits&&<a href={'tel:'+(whatsappNumber?'+'+whatsappNumber:phoneDigits)}><Phone/>{settings.phone}</a>}{whatsappNumber&&<a href={'https://wa.me/'+whatsappNumber}><LuMessageCircle/>WhatsApp</a>}{settings.hours.length>0&&<div className="hours-list"><FoodIcon name="clock" size={25}/><div>{settings.hours.map((h,i)=><p key={i}>{['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][h.day]} · {h.open} às {h.close}</p>)}</div></div>}<a href="#cardapio" className="btn primary">Ver cardápio</a></div></section></main>
     <footer className="site-footer"><div><b>Castelinho Pizzaria</b><span>Pizza, conversa boa e mais um pedaço.</span></div><div><a href="/privacidade">Privacidade</a><a href="/equipe">Área da equipe</a></div><small>© {new Date().getFullYear()} Castelinho</small></footer>
     {toast&&!bag&&!checkout&&<div className="toast" role="status"><FoodIcon name="check" size={24}/>{toast}</div>}
+    {selectedBeverage&&<BeverageQuantity key={selectedBeverage.id} product={selectedBeverage} maxQuantity={MAX_ORDER_QUANTITY-count} onClose={()=>setBeverageId(null)} onAdd={quantity=>{
+      setBeverageId(null);
+      add({kind:'product',productId:selectedBeverage.id,quantity});
+    }}/>}
     {bag&&<Modal title={'Sua sacola · '+count+(count===1?' item':' itens')} onClose={closeBag}><div className="cart-content">
       {(problem||cartWarning)&&<p role="alert" className="notice error">{problem||cartWarning}</p>}
       {!cart.length?<div className="empty-state"><FoodIcon name="bag" size={64}/><h3>Ainda cabe uma pizza aqui.</h3><p>Escolha seu sabor favorito para começar.</p><button className="btn primary" onClick={closeBag}>Explorar cardápio</button></div>:cart.map((row,i)=>{
@@ -145,7 +153,7 @@ export default function Storefront(){
           <div className="quantity-control">
             <button aria-label={'Diminuir '+item.name} onClick={()=>decrease(i)}><Minus size={15}/></button>
             <span>{item.quantity}</span>
-            <button aria-label={'Aumentar '+item.name} disabled={!priced||row.quantity>=20} onClick={()=>increase(cart.map((c,j)=>j===i?{...c,quantity:c.quantity+1}:c))}><Plus size={15}/></button>
+            <button aria-label={'Aumentar '+item.name} disabled={!priced||count>=MAX_ORDER_QUANTITY||(row.kind==='pizza'&&row.quantity>=MAX_PIZZA_QUANTITY)} onClick={()=>increase(cart.map((c,j)=>j===i?{...c,quantity:c.quantity+1}:c))}><Plus size={15}/></button>
           </div>
         </div>;
       })}
