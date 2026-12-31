@@ -23,10 +23,10 @@ export function useOrderSound(staffId:string|number){
   const [choice,setChoice]=useState(alerts[0]),[volume,setVolume]=useState(100);
   const [warning,setWarning]=useState(''),[saved,setSaved]=useState(true);
   useEffect(()=>{
-    let prefs;
+    let prefs:{id:string;volume:number}|null=null;
     try{prefs=JSON.parse(localStorage.getItem(key)||'null');}catch{}
     selected.current=alerts.find(a=>a.id===prefs?.id)??alerts[0];
-    level.current=Number.isInteger(prefs?.volume)&&prefs.volume>=1&&prefs.volume<=100?prefs.volume:100;
+    level.current=prefs && Number.isInteger(prefs.volume)&&prefs.volume>=1&&prefs.volume<=100?prefs.volume:100;
     setChoice(selected.current);
     setVolume(level.current);
     setEnabled(false);
