@@ -1,57 +1,28 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {LuBell,LuVolume2,LuVolumeX,LuPrinter,LuStore} from 'react-icons/lu';
+import {LuBell,LuPrinter,LuStore} from 'react-icons/lu';
 import {api,type Store} from '@/lib/client';
 import {can,type StaffMember} from '@/lib/staff-domain';
 import {copyLabels,type ReceiptCopy,receiptLines,receiptNeedsPaymentConfirmation} from '@/lib/print-domain';
 import {PrinterSettings} from './comprovante/printer-settings';
 import {printPreference,useBrowserPrint,type ReceiptData} from './comprovante/browser-print';
 import {creditSurcharge,formatMoney,paymentLabels,type Settings} from '@/lib/domain';
+import {useOrderSound} from './order-sound';
 type Live={orders:{id:number;public_id:string;status:string;created_at:string}[];open:boolean;staff:StaffMember;settings:Settings};
 
-const orderAlarmNotes=[
-  [0,620,1180], [.13,1180,700], [.26,660,1350], [.39,1400,880], [.54,980,1560],
-  [.84,620,1180], [.97,1180,700], [1.10,660,1350], [1.23,1400,880], [1.38,980,1560],
-];
-
 export function OperationBar({store,onSync,onOrders,onOperation}:{store:Store;onSync:(data:Live)=>void;onOrders:()=>void;onOperation:()=>void}){
-  const [live,setLive]=useState<Live|null>(null),[error,setError]=useState(''),[sound,setSound]=useState(false),[desktop,setDesktop]=useState(false),[newOrders,setNewOrders]=useState(0),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false);
-  const audio=useRef<AudioContext|null>(null),seen=useRef<Set<string>|null>(null),sync=useRef(onSync),soundOn=useRef(false),desktopOn=useRef(false);sync.current=onSync;
-  const alarmOutput=useRef<GainNode|null>(null);
+  const [live,setLive]=useState<Live|null>(null),[error,setError]=useState(''),[desktop,setDesktop]=useState(false),[newOrders,setNewOrders]=useState(0),[busy,setBusy]=useState(false),[connected,setConnected]=useState(false);
+  const seen=useRef<Set<string>|null>(null),sync=useRef(onSync),desktopOn=useRef(false);sync.current=onSync;
+
   const staff=store.staff!;const current=live?.settings??store.settings;
-  function playOrderAlarm(){
-    const ctx=audio.current;
-    if(!ctx||ctx.state!=='running')return;
-    alarmOutput.current?.disconnect();
-    const output=ctx.createGain();
-    output.gain.value=.44;
-    output.connect(ctx.destination);
-    alarmOutput.current=output;
-    const beginning=ctx.currentTime+.02;
-    for(const [offset,from,to] of orderAlarmNotes){
-      const start=beginning+offset;
-      const tone=ctx.createOscillator();
-      const envelope=ctx.createGain();
-      tone.type='square';
-      tone.frequency.setValueAtTime(from,start);
-      tone.frequency.exponentialRampToValueAtTime(to,start+.084);
-      envelope.gain.setValueAtTime(0,start);
-      envelope.gain.linearRampToValueAtTime(1,start+.006);
-      envelope.gain.setValueAtTime(1,start+.075);
-      envelope.gain.linearRampToValueAtTime(0,start+.108);
-      tone.connect(envelope).connect(output);
-      tone.onended=()=>{tone.disconnect();envelope.disconnect();};
-      tone.start(start);
-      tone.stop(start+.11);
-    }
-  }
+  const alarm=useOrderSound(staff.id);
   useEffect(()=>{
     let disposed=false,timer:ReturnType<typeof setTimeout>;const key='castelinho-seen-orders:'+staff.id;
     try{const saved=sessionStorage.getItem(key);seen.current=saved?new Set(JSON.parse(saved)):null;desktopOn.current=localStorage.getItem('castelinho-desktop:'+staff.id)==='1'&&'Notification' in window&&Notification.permission==='granted';setDesktop(desktopOn.current);}catch{}
     async function poll(){
       try{const data:Live=await api('admin/live');if(disposed)return;
         const ids=data.orders.map(o=>o.public_id);const fresh=seen.current?data.orders.filter(o=>!seen.current!.has(o.public_id)):[];
-        if(fresh.length){setNewOrders(n=>n+fresh.length);if(soundOn.current)playOrderAlarm();if(desktopOn.current&&'Notification' in window&&Notification.permission==='granted'){try{const notification=new Notification('Castelinho - novo pedido',{body:fresh.map(o=>'#'+o.id).join(', '),tag:'castelinho-orders',icon:'/logo.png'});notification.onclick=()=>{window.focus();onOrders();notification.close();};}catch{}}}
+        if(fresh.length){setNewOrders(n=>n+fresh.length);alarm.notify();if(desktopOn.current&&'Notification' in window&&Notification.permission==='granted'){try{const notification=new Notification('Castelinho - novo pedido',{body:fresh.map(o=>'#'+o.id).join(', '),tag:'castelinho-orders',icon:'/logo.png'});notification.onclick=()=>{window.focus();onOrders();notification.close();};}catch{}}}
         seen.current=new Set([...(seen.current??[]),...ids].slice(-5000));try{sessionStorage.setItem(key,JSON.stringify([...seen.current]));}catch{}
         setLive(data);sync.current(data);setConnected(true);setError('');
       }catch(e){if(!disposed){setConnected(false);setError((e as Error).message);if((e as any).status===403)window.location.replace('/equipe/entrar');}}
@@ -59,32 +30,9 @@ export function OperationBar({store,onSync,onOrders,onOperation}:{store:Store;on
     }
     void poll();return()=>{disposed=true;clearTimeout(timer);};
   },[staff.id]);
-  useEffect(()=>()=>{
-    alarmOutput.current?.disconnect();
-    alarmOutput.current=null;
-    const ctx=audio.current;
-    audio.current=null;
-    if(ctx)void ctx.close();
-  },[]);
-  async function toggleSound(){
-    if(soundOn.current){
-      soundOn.current=false;
-      setSound(false);
-      alarmOutput.current?.disconnect();
-      alarmOutput.current=null;
-      return;
-    }
-    try{
-      audio.current??=new AudioContext();
-      await audio.current.resume();
-      soundOn.current=true;
-      setSound(true);
-      playOrderAlarm();
-    }catch{setError('Não foi possível ativar o áudio neste navegador.');}
-  }
   async function toggleDesktop(){if(!('Notification' in window)){setError('Este navegador não oferece notificações do sistema. Os avisos do painel continuam ativos.');return;}const enabled=!desktopOn.current&&(Notification.permission==='granted'||await Notification.requestPermission()==='granted');desktopOn.current=enabled;setDesktop(enabled);try{localStorage.setItem('castelinho-desktop:'+staff.id,enabled?'1':'0');}catch{}if(!enabled&&Notification.permission==='denied')setError('As notificações foram bloqueadas nas permissões do navegador.');}
   async function mode(openingMode:'open'|'closed'|'schedule'){setBusy(true);setError('');try{await api('admin/store',{method:'PATCH',body:JSON.stringify({openingMode})});const data=await api('admin/live');setLive(data);sync.current(data);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
-  return <section className="operation-bar" aria-label="Controle da operação"><div className="operation-status"><LuStore size={23}/><div><strong>{(live?.open??store.open)?'Loja on-line, recebendo pedidos':'Loja fechada para novos pedidos'}</strong><small>{current.openingMode==='open'?'Abertura manual até você pausar ou voltar à agenda':current.openingMode==='closed'||!current.acceptingOrders?'Recebimento pausado pela equipe':current.hours.length?'Seguindo os horários cadastrados':'Abertura manual, sem horários cadastrados'} · Prazo: {current.estimatedMinutes} min</small></div></div>{can(staff,'store')&&<div className="operation-buttons"><button className="btn secondary" disabled={busy} onClick={()=>mode((live?.open??store.open)?'closed':'open')}>{(live?.open??store.open)?'Pausar loja':'Abrir agora'}</button><button className="text-button" disabled={busy} onClick={()=>mode('schedule')}>Usar horários</button></div>}<div className="operation-alerts"><button className="text-button" onClick={toggleSound} aria-pressed={sound}>{sound?<LuVolume2/>:<LuVolumeX/>}{sound?'Som ativado':'Ativar som'}</button><button className="text-button" onClick={toggleDesktop} aria-pressed={desktop}><LuBell/>{desktop?'Avisos ativados':'Notificações'}</button>{can(staff,'print')&&<button className="text-button" onClick={onOperation}><LuPrinter/>Impressão</button>}<small className={connected?'live-connected':'muted-text'} role="status">{connected?'Monitorando pedidos · 5 s':'Reconectando ao servidor…'}</small></div>{newOrders>0&&<button className="new-order-alert" onClick={()=>{setNewOrders(0);onOrders();}}><LuBell/>{newOrders} {newOrders===1?'novo pedido':'novos pedidos'} — abrir fila</button>}{error&&<p className="form-error" role="alert">{error}</p>}</section>;
+  return <section className="operation-bar" aria-label="Controle da operação"><div className="operation-status"><LuStore size={23}/><div><strong>{(live?.open??store.open)?'Loja on-line, recebendo pedidos':'Loja fechada para novos pedidos'}</strong><small>{current.openingMode==='open'?'Abertura manual até você pausar ou voltar à agenda':current.openingMode==='closed'||!current.acceptingOrders?'Recebimento pausado pela equipe':current.hours.length?'Seguindo os horários cadastrados':'Abertura manual, sem horários cadastrados'} · Prazo: {current.estimatedMinutes} min</small></div></div>{can(staff,'store')&&<div className="operation-buttons"><button className="btn secondary" disabled={busy} onClick={()=>mode((live?.open??store.open)?'closed':'open')}>{(live?.open??store.open)?'Pausar loja':'Abrir agora'}</button><button className="text-button" disabled={busy} onClick={()=>mode('schedule')}>Usar horários</button></div>}<div className="operation-alerts">{alarm.buttons}<button className="text-button" onClick={toggleDesktop} aria-pressed={desktop}><LuBell/>{desktop?'Avisos ativados':'Notificações'}</button>{can(staff,'print')&&<button className="text-button" onClick={onOperation}><LuPrinter/>Impressão</button>}<small className={connected?'live-connected':'muted-text'} role="status">{connected?'Monitorando pedidos · 5 s':'Reconectando ao servidor…'}</small></div>{alarm.panel}{newOrders>0&&<button className="new-order-alert" onClick={()=>{setNewOrders(0);onOrders();}}><LuBell/>{newOrders} {newOrders===1?'novo pedido':'novos pedidos'} — abrir fila</button>}{error&&<p className="form-error" role="alert">{error}</p>}</section>;
 }
 
 export function OperationSettings({store,onSave}:{store:Store;onSave:()=>Promise<void>}){
